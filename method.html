@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Method</title>
+<title>Method · SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 <style>
   .prose { max-width: 820px; }
@@ -20,147 +20,136 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Method: how the network is built, and what it can and cannot say</h1>
-  <p class="subtitle">For an informed reader without a statistics background. Source of truth: the network specification v1.1 (<span class="mono">03_network_design/network_spec.md</span>) and the methods summary of <span class="mono">04_network_analysis/network_findings.md</span>. Section numbers (§) refer to the specification.</p>
+  <h1>Method: how the network is built</h1>
+  <div id="intro"></div>
   <nav class="toc" aria-label="Sections">
-    <a href="#s1">1 Pipeline</a><a href="#s2">2 Data</a><a href="#s3">3 Nodes and signs</a><a href="#s4">4 Changes, not levels</a>
-    <a href="#s5">5 Four designs</a><a href="#s6">6 Placebo and FDR</a><a href="#s7">7 Presets and robustness</a>
-    <a href="#s8">8 From series to goals</a><a href="#s9">9 Time and spillovers (D)</a><a href="#s10">10 What it cannot say</a>
+    <a href="#s1">1 The big picture</a><a href="#s2">2 The data</a><a href="#s3">3 Dots and lines</a><a href="#s4">4 Changes, not levels</a>
+    <a href="#s5">5 Four ways of looking</a><a href="#s6">6 The chance check</a><a href="#s7">7 Data rules and robustness</a>
+    <a href="#s8">8 From indicators to goals</a><a href="#s9">9 What comes first</a><a href="#s10">10 What it cannot tell you</a><a href="#spec">For specialists</a>
   </nav>
 
-  <div class="box"><b class="h">Coverage statement (spec §2.3, printed on every output)</b><span id="coverage"></span></div>
-  <div class="box"><b class="h">Mandatory disclosure for design D (spec §1.3)</b><span id="disclosure"></span></div>
-
   <section class="prose" id="s1">
-    <h2>1 · The pipeline in one picture</h2>
-    <p>The project asks a descriptive question: <b>when one Sustainable Development Goal indicator improves, do others tend to improve or worsen alongside it?</b> The answer is a set of statistical links between indicators, nested by goal, by place and by time. Every link is an <i>association</i>. None of them shows that one indicator causes another.</p>
+    <h2>1 · The big picture</h2>
+    <p>We take the published data for hundreds of SDG indicators in 217 countries and economies from 2000 to 2025. For every pair of indicators we ask: <b>when one changes, does the other tend to change too?</b> If yes, we draw a line between them. The lines together form a network. Every line describes moving together; none shows that one indicator causes the other.</p>
   </section>
   <div class="fig" data-diagram="pipeline"></div>
 
   <section class="prose" id="s2">
-    <h2>2 · Data: one frozen panel</h2>
+    <h2>2 · The data</h2>
     <ul>
-      <li><b>Sources.</b> The UN SDG Global Database (the harmonised “global” reporting type) and World Bank World Development Indicators (WDI). WDI supplies context series and the macro controls: GDP growth and inflation.</li>
-      <li><b>Places.</b> The <b>217 World Bank economies</b>. Regional and world aggregate rows published by the sources are never used as observations. Groups are always estimated from their member countries.</li>
+      <li><b>Sources.</b> The UN Global SDG Indicators Database and the World Bank's World Development Indicators. The World Bank also supplies economic growth and inflation, which we use to allow for the state of the economy.</li>
+      <li><b>Countries.</b> 217 countries and economies. Regions and income groups are always built from their member countries, never from published regional averages.</li>
       <li><b>Years.</b> 2000 to 2025.</li>
-      <li><b>Slice.</b> The total for each series (no breakdown by sex, age or location), so that subgroups are not double-counted.</li>
-      <li><b>Frozen.</b> All results come from one frozen build of the panel (<span class="mono">panel-20261108-5612be135626</span>), so every number can be reproduced.</li>
-      <li><b>Kept out of the main run, but tested as sensitivities:</b>
-        <ul>
-          <li>series slices flagged as questionable;</li>
-          <li>censored values such as “&lt; 2.5%”.</li>
-        </ul>
-        Modelled or estimated values (the M/E flags) are kept in, and a sensitivity run removes them.</li>
+      <li><b>Totals only.</b> We use the figure for the whole population, not separate figures by sex, age or town and countryside, so nobody is counted twice. (Women and men, and urban and rural, are compared in an additional check.)</li>
+      <li><b>One fixed version.</b> All results come from one fixed copy of the data, so every number can be reproduced.</li>
+      <li><b>Handled with care.</b> Values that are only reported as “below a limit” (for example “&lt; 2.5%”) and series with known quality problems are left out of the main results and tried separately. Values that the UN agencies estimate with models are kept in, and we check what changes when they are removed.</li>
     </ul>
   </section>
 
   <section class="prose" id="s3">
-    <h2>3 · Nodes, direction and what “synergy” means</h2>
-    <p>A <b>node</b> is a <i>series</i>: one published KPI, for example “infant mortality rate”. Each series belongs to an indicator, a target and a goal. Before anything is estimated, every series is <b>direction-aligned</b>, so that a higher value always means progress:</p>
+    <h2>3 · Dots and lines</h2>
+    <p>A <b>dot</b> (node) is one measured series, for example “infant mortality rate”. Each series belongs to an indicator, a target and a goal. Before anything else, every series is turned so that <b>higher always means better</b>:</p>
     <ul>
-      <li>Mortality and poverty rates are multiplied by −1.</li>
-      <li>Coverage rates keep their sign.</li>
-      <li>Series whose direction is not defensible are left out of the signed networks. Examples are population, GDP levels and manufacturing shares.</li>
+      <li>death rates and poverty rates are flipped, so that a fall shows as an improvement;</li>
+      <li>coverage rates, such as access to electricity, stay as they are;</li>
+      <li>series where “better” has no clear direction, such as population or the size of the economy, are left out of the synergy and trade-off network.</li>
     </ul>
-    <p>With aligned series, the sign of a link reads simply:</p>
+    <p>A <b>line</b> (link) then reads simply:</p>
     <table class="def"><tbody>
-      <tr><td><span style="color:var(--pos)">——</span> positive</td><td>both tend to improve together, or worsen together: a <b>candidate synergy</b></td></tr>
-      <tr><td><span style="color:var(--neg)">- - -</span> negative</td><td>when one improves the other tends to worsen: a <b>candidate trade-off</b></td></tr>
+      <tr><td><span style="color:var(--pos)">——</span> blue solid</td><td>the two tend to get better together, or worse together: a <b>possible synergy</b></td></tr>
+      <tr><td><span style="color:var(--neg)">- - -</span> red dashed</td><td>when one gets better, the other tends to get worse: a <b>possible trade-off</b></td></tr>
     </tbody></table>
-    <p>“Candidate” is deliberate. It glosses the sign of an association; it is not a finding that the two goals help or hurt each other. Two series of the <i>same</i> indicator are never linked, because their link would be mechanical.</p>
+    <p>We say “possible” on purpose. A line says the two move together; it does not say that improving one would help or hurt the other. Two series of the same indicator are never linked, because they measure the same thing.</p>
   </section>
   <div class="fig" data-diagram="hierarchy"></div>
 
   <section class="prose" id="s4">
     <h2>4 · Changes, not levels</h2>
-    <p>Most development indicators trend steadily over time. Any two trending series look correlated even when nothing ties them together. The method therefore works with <b>year-to-year changes (Δ)</b>, and it removes what all countries share in a given year (year effects).</p>
-    <p>Levels appear only as a baseline, to show how much apparent interlinkage is just shared trend. In this run:</p>
-    <ul>
-      <li>518 pairs co-move in levels, against 225 in changes, and only 75 pairs appear in both.</li>
-      <li>Detrending each country's levels keeps 64 of the 518 level links. (network_findings.md §3, [t03, t07])</li>
-    </ul>
+    <p>Most indicators drift steadily in one direction for years: incomes rise, child deaths fall, internet use grows. Any two drifting indicators look related even when nothing connects them. So we look at <b>year-to-year changes</b>: does a country have a better-than-usual year for one indicator in the same year as for the other? We also remove what all countries share in a given year, such as a global crisis.</p>
+    <p id="levels"></p>
   </section>
 
   <section class="prose" id="s5">
-    <h2>5 · Four designs, four questions</h2>
-    <p>No single estimator answers every question, so four designs run on the same data. Their networks are kept as separate layers and never merged:</p>
+    <h2>5 · Four ways of looking</h2>
+    <p>No single method answers every question, so we look at the same data in four ways and keep the four networks side by side:</p>
     <ul>
-      <li><b>A</b> computes the correlation of changes inside each country, then pools the countries. It answers: do two series co-move within countries? (Q1)</li>
-      <li><b>B</b> fits a panel model that separates <i>within</i>-country co-movement, given GDP growth and inflation, from <i>between</i>-country differences. It answers whether the two agree (Q2), and whether macro conditions explain the links (Q4).</li>
-      <li><b>C</b> estimates links between 23 well-covered series <i>given all the others</i>, as a robustness check (Q6).</li>
-      <li><b>D</b> unrolls time to ask what <i>precedes</i> what, and whether a country's change co-moves with its trade partners' earlier changes (Q5, Q7).</li>
+      <li><b>Within one country over time.</b> In each country, do the yearly changes of the two indicators move together? The countries are then combined.</li>
+      <li><b>Within countries, allowing for the economy; and across countries.</b> The same question, after allowing for economic growth and inflation. Next to it, we compare countries with each other: do countries that score high on one also score high on the other?</li>
+      <li><b>Holding other indicators fixed.</b> For a group of 23 well-measured indicators: do two of them move together even when all the others are held fixed? This filters out links that only exist because both follow a third indicator.</li>
+      <li><b>What tends to come first.</b> Does a change in one indicator tend to come a year or two <i>before</i> a change in another? And do changes in a country's trading partners show up at home a year later?</li>
     </ul>
   </section>
   <div class="fig" data-diagram="designs"></div>
 
   <section class="prose" id="s6">
-    <h2>6 · The placebo test and the false-discovery rate</h2>
-    <p>Even after year effects, two unrelated series can look linked by chance or by timing. Each pair is therefore compared with a <b>placebo</b>: one series is swapped for the same series from <i>another country</i>, with the calendar years kept aligned, and the link is re-estimated 200 times or more. A link counts only if the real estimate stands well clear of the placebo distribution.</p>
-    <p>Thousands of pairs are tested, so some would pass by luck. The <b>false-discovery rate (FDR)</b> is controlled at 5%, which means that among the links called significant, about 5% are expected to be false. The views show that expected number next to every count.</p>
+    <h2>6 · The chance check, and why so few links survive</h2>
+    <p>Two indicators can seem to move together just by luck or by timing. To see what chance alone looks like, we build <b>fake pairs</b>: we keep one indicator from a country and pair it with the other indicator from a <i>different</i> country, over the same years. We do this 200 times or more. A real pair counts as a link only if it stands well clear of its fake pairs.</p>
+    <p>Because we test thousands of pairs, a few would pass by luck. We set the bar so that about 1 in 20 of the reported links could still be chance, and we show that expected number next to every count. Most possible pairs are never tested at all, because too few countries measure both indicators for long enough.</p>
   </section>
   <div class="fig" data-diagram="placebo"></div>
 
   <section class="prose" id="s7">
-    <h2>7 · Presets and robustness</h2>
-    <p>Three <b>presets</b> (loose, default, strict) set how much data a link needs and how strict the FDR rule is. All three are run in full, and every view can switch between them. Robustness checks then change <b>one thing at a time</b>, for example:</p>
+    <h2>7 · Data rules and robustness</h2>
+    <p>Three <b>data rules</b> decide how much data a pair needs before we test it: <b>loose</b> accepts shorter records and fewer countries, <b>standard</b> is the default, and <b>strict</b> asks for more years, more countries and a higher bar against chance. Every view lets you switch between them. Then we change <b>one choice at a time</b> and see which links survive, for example:</p>
     <ul>
-      <li>dropping modelled values;</li>
-      <li>dropping the COVID years 2020–2021;</li>
-      <li>drawing the placebo partner from the same income group;</li>
-      <li>adding unemployment as a control.</li>
+      <li>leaving out values that UN agencies estimated with models;</li>
+      <li>leaving out the COVID years 2020–2021;</li>
+      <li>building the fake pairs only from countries with similar incomes;</li>
+      <li>also allowing for unemployment.</li>
     </ul>
-    <p>For each check the method reports what share of the main links survive with the same sign.</p>
   </section>
   <div class="fig" data-diagram="presets"></div>
   <section class="prose">
-    <h3>Reading uncertainty in the views</h3>
-    <p>Every view uses the same three robustness tiers, shown by line opacity. Sign keeps its own encoding (blue solid, red dashed). A header toggle, “Strict preset only”, hides everything that does not survive the strict preset.</p>
+    <h3>Reading certainty in the views</h3>
+    <p>Every view shows how sure we are by how solid a line looks: solid for links that hold under the strict rule, lighter for links found under the rule you chose, faint for links that need care (few countries or modelled values). The switch “Most robust links only” at the top of every page hides all but the solid ones.</p>
   </section>
   <div class="fig" data-diagram="uncertainty"></div>
 
   <section class="prose" id="s8">
-    <h2>8 · From series to targets and goals</h2>
-    <p>Links are estimated only between series. A goal-to-goal or target-to-target cell <i>summarises</i> them, in three ways:</p>
-    <ul>
-      <li><b>R1:</b> the mean placebo excess. Series pairs are first averaged within each indicator pair, and indicator pairs then count equally.</li>
-      <li><b>R2:</b> two shares, of positive and of negative significant pairs, shown separately and never netted.</li>
-      <li><b>k of m:</b> how many of the possible pairs could be estimated at all.</li>
-    </ul>
-    <p>Places work the same way: a region's network is estimated from its member countries, never averaged from aggregate rows.</p>
+    <h2>8 · From indicators to targets and goals</h2>
+    <p>Links are always found between individual series. A line between two <b>goals</b> summarises all the series links between them: how many pairs could be tested, how many move together and how many move apart. Synergies and trade-offs are always counted separately and never cancelled against each other. Regions and income groups work the same way: each group is analysed from its own member countries.</p>
   </section>
 
   <section class="prose" id="s9">
-    <h2>9 · Time and cross-country spillovers (design D)</h2>
-    <p>Design D treats each KPI in each country in each year as a node, and links it to the previous one and two years. Four tiers ask four questions:</p>
+    <h2>9 · What comes first, and spillovers</h2>
+    <p>The fourth way of looking follows each country through time. It asks four questions, from simple to demanding:</p>
     <ul>
-      <li><b>Tier 1:</b> is a KPI's change persistent, and does it co-move with the <i>trade-weighted average</i> of its partners' changes in earlier years?</li>
-      <li><b>Tier 2:</b> does KPI j's earlier change <i>precede</i> KPI k's change at home?</li>
-      <li><b>Tier 3:</b> the same as Tier 2, given ten other KPIs. Its selections are always shown next to the number expected by chance. Own-lag selections are persistence, not “precedes” links.</li>
-      <li><b>Tier 4:</b> 20 cross-KPI partner hypotheses, registered before any result was seen.</li>
+      <li>Does a change in an indicator echo the same indicator's change in the country's <b>trading partners</b> a year earlier? (Partners are weighted by their share of the country's trade.)</li>
+      <li>Does a change in one indicator tend to come a year or two <b>before</b> a change in another?</li>
+      <li>Does that still hold when ten other indicators are held fixed? Here we always show how many such links chance alone would give.</li>
+      <li>Twenty specific pairs, chosen before any results were seen, tested on their own.</li>
     </ul>
-    <p>The parameters are estimated per stratum (world, income groups, regions), not per country. A <b>common-shock ladder</b> (L0 to L3) adds ever stronger controls for shocks shared across countries. A link that survives every rung is “ladder-robust”.</p>
+    <p>The patterns are estimated for groups of countries (the world, income groups, regions), not for each country separately. Step by step we remove what countries of the same income or region share in a given year; a link that survives every step is called robust.</p>
   </section>
   <div class="fig" data-diagram="template"></div>
 
   <section class="prose" id="s10">
-    <h2>10 · What the method cannot say</h2>
+    <h2>10 · What the results cannot tell you</h2>
     <ul>
-      <li><b>Association, not causation.</b> A link says that two changes co-move, or that one precedes the other. It never says that one drives the other.</li>
-      <li><b>Allowed words:</b> “co-moves with”, “precedes”, “candidate synergy / trade-off”.</li>
-      <li><b>Never used:</b> “drives”, “causes”, “effect”, “lever”, “priority” or “where to push” (spec §14.2).</li>
-    </ul>
-    <p>Conclusions the data cannot support (spec §15.4):</p>
-    <ul>
-      <li>anything about SDG 13 at country level;</li>
-      <li>goal-level statements about SDGs 4, 11 or 14 beyond “few pairs”;</li>
-      <li>C-based statements about SDGs 4, 13, 14 or 16, and D Tier 3 statements outside its 7 SDGs;</li>
-      <li>edges involving censored undernourishment or food-insecurity series presented as describing high-income countries;</li>
-      <li>“pushing X accelerates Y in the region”, or any ranking of where to intervene;</li>
-      <li>any D spillover read as causal transmission through trade.</li>
+      <li><b>Moving together is not cause and effect.</b> A line says two indicators change together, or that one tends to change first. It never says that pushing one would move the other.</li>
+      <li><b>Not a list of priorities.</b> Nothing here ranks where to act or what to invest in.</li>
+      <li><b>Trade links are not transmission.</b> A change that echoes trading partners does not show that it travelled through trade.</li>
+      <li><b>Some goals are barely visible.</b> Climate action (SDG 13) has almost no usable country data; education (4), cities (11) and oceans (14) have few testable pairs, so “few links” there often means “little data”.</li>
+      <li><b>Small regions have little power.</b> A link missing in a region usually means too few countries to detect it, not evidence against it.</li>
     </ul>
   </section>
-</main>
+
+  <details class="prose box" id="spec">
+    <summary><b>For specialists</b></summary>
+    <ul>
+      <li><b>Within one country (design A):</b> per-country Spearman correlation of year-to-year changes, world-year demeaned, pooled by random-effects meta-analysis; at least 6/8/10 shared changes per country (loose/standard/strict).</li>
+      <li><b>Allowing for the economy (design B):</b> two-way fixed-effects panel on standardised changes, conditioning on GDP growth and inflation (M1); between-country comparison on country means of levels, with and without log GDP per capita.</li>
+      <li><b>Holding others fixed (design C):</b> graphical lasso on a fixed 23-series block with stability selection; partial correlations.</li>
+      <li><b>What comes first (design D):</b> a VAR-style panel template with two lags, own persistence and a trade-weighted spatial lag (CEPII Gravity, 1995–1999 shares, row-standardised); Tier 3 uses node-wise lasso with BIC; a common-shock ladder (year; income × year; region × year; common factor). Split-panel jackknife bias correction.</li>
+      <li><b>Chance check:</b> cross-country derangement placebo (R ≥ 200), calibrated z and p; false discovery rate controlled by Benjamini–Hochberg at q ≤ 0.05 (Benjamini–Yekutieli under strict), within pre-declared test families.</li>
+      <li><b>Goal summaries:</b> mean placebo excess with indicator pairs weighted equally; separate shares of positive and negative significant pairs; “k of m” estimable pairs.</li>
+      <li><b>Robustness:</b> one-factor sensitivities (modelled values out, 2020–21 out, log changes, same-income placebo, unemployment control, lag 1 only, and others), reported as the share of links retained with the same sign.</li>
+      <li><span id="disclosure"></span></li>
+      <li><span id="coverage"></span></li>
+    </ul>
+  </details>
 <script src="data/v2_data.js"></script>
+<script src="data/results.js"></script>
 <script src="data/icons.js"></script>
 <script src="method_diagrams.js"></script>
 <script src="v2.js"></script>
@@ -168,8 +157,23 @@
 (function () {
   const { V, $ } = U;
   U.chrome({ d: true });
-  $("#coverage").textContent = V.meta.coverage_statement || "";
-  $("#disclosure").textContent = V.meta.amendments_disclosure || "";
+  const pub = U.pubText;
+  $("#coverage").textContent = V.meta.coverage_statement ? "Coverage: " + pub(V.meta.coverage_statement) : "";
+  $("#disclosure").textContent = V.meta.amendments_disclosure ? "Changes to the timing design after its feasibility tests: " + pub(V.meta.amendments_disclosure) : "";
+  const R = window.RESULTS;
+  if (R) {
+    const t03 = R.t03 || [];
+    if (t03.length > 5) $("#levels").innerHTML = `This matters: comparing levels, ${U.int(t03[1].n)} pairs look linked; comparing changes, ${U.int(t03[3].n)} do, and only ${U.int(t03[4].n)} pairs appear both ways.`;
+    const ex = U.pickExample(R, "B within M1");
+    const fam = (R.t02 || []).find((r) => r.model === "A" && r.design === "within_delta" && r.preset === "default" && (r.transform || "").startsWith("delta")) || {};
+    U.intro("#intro", {
+      q: "This page explains, without formulas, how the links on this site are found and how far you can trust them. In short: we turn every indicator so that higher means better, look at how they change from year to year, compare each pair with fake pairs that show what chance looks like, and keep only the pairs that stand out.",
+      ex: ex ? `Take <b>${U.esc(U.rLabel(R, ex.node_a))}</b> and <b>${U.esc(U.rLabel(R, ex.node_b))}</b>. In ${U.int(ex.n_countries)} countries, years in which one improved more than usual tended to be years in which the other ${ex.estimate > 0 ? "also improved" : "worsened"} (correlation ${U.fmt(ex.estimate)}), even after allowing for economic growth and inflation, and clearly more than in pairs built from different countries. That is what a line means here, and all it means.` : "",
+      read: ["Each section starts with the idea in plain words; diagrams show the same idea as a picture.",
+        "The technical terms are collected at the end, under “For specialists”.",
+        fam.expected_false_discoveries != null ? `Numbers are for all countries together under the standard data rule unless stated. For example, about ${fam.expected_false_discoveries.toFixed(0)} of the ${U.int(fam.n_discoveries)} within-country links could be chance.` : "Numbers are for all countries together under the standard data rule unless stated."],
+    });
+  }
   document.querySelectorAll("[data-diagram]").forEach((el) => {
     const d = (window.DIAGRAMS || {})[el.dataset.diagram];
     if (d) { el.prepend(U.h("h3", {}, d.title)); const box = U.h("div"); el.append(box); U.renderDiagram(box, d); }

@@ -8,14 +8,15 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Indicator (KPI) network</h1>
+  <h1>Indicator network</h1>
+  <div id="intro"></div>
   <p class="subtitle" id="sub"></p>
   <div class="controls" id="ctl"></div>
   <div class="legend" id="leg"></div>
   <div class="grid2">
     <div>
-      <svg id="net" viewBox="0 0 1000 1000" role="group" aria-label="Series network; nodes are series grouped around their goal; lines are significant associations"></svg>
-      <p class="small muted">Layout: fixed and deterministic. The ring orders series goal → target → indicator; the cluster view groups them around their goal. A series never moves when you switch design, place or preset. Distance on the page carries no statistical meaning. Hollow grey dots are series in the node set with no significant edge under this selection.</p>
+      <svg id="net" viewBox="0 0 1000 1000" role="group" aria-label="Indicator network; dots are indicators grouped around their goal; lines are links"></svg>
+      <p class="small muted">Dots stay in the same place whatever you select, so you can compare views. The ring orders indicators by goal, target and indicator; “goal clusters” groups them around their goal. Distance on the page means nothing. Hollow grey dots are indicators with no link under this selection.</p>
     </div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
@@ -72,19 +73,19 @@
 
   function controls() {
     const c = $("#ctl"); c.innerHTML = "";
-    const lensOpts = [["A", "A · within Δ"], ["B", "B · within Δ | M1"], ["C", "C · conditional (block B5)"]];
+    const lensOpts = [["A", "Within countries"], ["B", "Allowing for the economy"], ["C", "Holding others fixed"]];
     c.append(
-      U.seg("Design", lensOpts, st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; controls(); draw(); }),
-      U.select("Geography", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
-      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }),
+      U.seg("How we look", lensOpts, st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; controls(); draw(); }),
+      U.select("Countries", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
+      U.seg("Data rule", U.presetOpts(), st.preset, (v) => { st.preset = v; draw(); }),
       U.seg("Show", [["both", "both"], ["pos", "synergies"], ["neg", "trade-offs"]], st.sign, (v) => { st.sign = v; draw(); }),
       U.seg("Layout", [["ring", "ring (goal → target)"], ["cluster", "goal clusters"]], st.layout, (v) => { st.layout = v; draw(); }));
-    if (st.lens === "B" && INC) c.append(U.seg("Network", [["reg", "registered"], ["inc", "income-residual (exploratory)"]], st.net, (v) => { st.net = v; draw(); }));
+    if (st.lens === "B" && INC) c.append(U.seg("Also allow for national income", [["reg", "no (main)"], ["inc", "yes (additional check)"]], st.net, (v) => { st.net = v; draw(); }));
     const optText = (i) => `${U.nodeLabel(i, 60)} · ${V.nodes[i].c}`;
     const dl = h("datalist", { id: "nodes" }, ORDER.map((i) => h("option", { value: optText(i) })));
-    const inp = h("input", { type: "search", list: "nodes", placeholder: "type a name, e.g. internet", "aria-label": "Find a series",
+    const inp = h("input", { type: "search", list: "nodes", placeholder: "type a name, e.g. internet", "aria-label": "Find an indicator",
       onchange: (e) => { const v = e.target.value.trim(); const code = v.split(" · ").pop().trim(); let i = V.nodes.findIndex((n) => n.c === code); if (i < 0) i = ORDER.find((k) => U.nodeLabel(k, 60).toLowerCase() === v.toLowerCase()) ?? -1; if (i >= 0) { st.node = String(i); draw(); } } });
-    c.append(h("label", { class: "ctl" }, h("span", {}, "Find series"), inp), dl);
+    c.append(h("label", { class: "ctl" }, h("span", {}, "Find an indicator"), inp), dl);
   }
 
   // EXPLORATORY (FD-61): B within | M1 with income-group year shocks removed; World, default preset only.
@@ -102,16 +103,16 @@
     const E = edges(st.lens, st.geo, st.preset).filter((e) => (st.sign === "both" || (st.sign === "pos" ? e[7] > 0 : e[7] < 0)) && (!SO || SS.has(e[0] + "-" + e[1])));
     const cnt = V.counts[`${st.lens}|${st.geo}|${st.preset}`] || {};
     const note = st.lens !== "C" ? U.stratumNote(st.lens, st.geo, st.preset) : null;
-    $("#sub").innerHTML = `Series × series · <b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b> · ` +
-      (st.lens === "C" ? `${int(cnt.est)} edges fitted, <b>${int(cnt.sig)}</b> selected above the placebo` :
-        `${int(cnt.m)} pairs tested, <b>${int(cnt.disc)}</b> significant (${cnt.mt} q ≤ 0.05, ≈${cnt.efd} expected false)`);
-    if (incOn() && INC_ROW) $("#sub").innerHTML = `Series × series · <b>World</b> · B within Δ | M1, <b>income-residual</b> <span class="flag warn">exploratory, FD-61</span> · preset <b>default</b> · ${int(INC_ROW.tested_residual)} pairs tested, <b>${int(INC_ROW.sig_residual)}</b> significant (≈${(+INC_ROW.expected_false_residual).toFixed(0)} expected false) · registered ${int(INC_ROW.sig_registered)}: ${int(INC_ROW.kept_same_sign)} kept with the same sign, ${int(INC_ROW.sign_reversed)} reversed. Strict-only and robustness tiers do not apply (the residual network exists at default only).`;
-    else if (st.lens === "B" && st.net === "inc") $("#sub").innerHTML += ` · <span class="flag warn">income-residual network exists for World, default only: showing registered</span>`;
-    if (SO) $("#sub").innerHTML += ` · <b>strict only: ${E.length} links shown</b>`;
+    $("#sub").innerHTML = `<b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · ${U.presetName(st.preset)} data rule · ` +
+      (st.lens === "C" ? `${int(cnt.est)} pairs examined, <b>${int(cnt.sig)}</b> linked more often than chance` :
+        `${int(cnt.m)} pairs tested, <b>${int(cnt.disc)}</b> linked (about ${cnt.efd} could be chance)`);
+    if (incOn() && INC_ROW) $("#sub").innerHTML = `<b>World</b> · allowing for the economy <b>and for national income</b> (additional check, added after the main analysis) · standard data rule · ${int(INC_ROW.tested_residual)} pairs tested, <b>${int(INC_ROW.sig_residual)}</b> linked (about ${(+INC_ROW.expected_false_residual).toFixed(0)} could be chance). Of the ${int(INC_ROW.sig_registered)} links in the main network, ${int(INC_ROW.kept_same_sign)} remain with the same direction and ${int(INC_ROW.sign_reversed)} reverse. This check exists only for all countries under the standard rule.`;
+    else if (st.lens === "B" && st.net === "inc") $("#sub").innerHTML += ` · <span class="flag warn">the income check exists only for the world under the standard rule: showing the main network</span>`;
+    if (SO) $("#sub").innerHTML += ` · <b>most robust only: ${E.length} links shown</b>`;
     $("#leg").innerHTML = U.legendSign() + U.legendRob() +
-      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="0.6"/></svg>|est| 0.05</span>` +
-      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="2.4"/></svg>|est| ≥ 0.6</span>` +
-      `<span class="k"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#888"/></svg>series, filled in its goal colour; size = degree here</span>`;
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="0.6"/></svg>weak link</span>` +
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="2.4"/></svg>strong link</span>` +
+      `<span class="k"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#888"/></svg>indicator, in its goal colour; bigger = more links</span>`;
     const deg = new Map();
     E.forEach((e) => { deg.set(e[0], (deg.get(e[0]) || 0) + 1); deg.set(e[1], (deg.get(e[1]) || 0) + 1); });
     const svg = $("#net"); svg.innerHTML = "";
@@ -164,7 +165,7 @@
           style: "font-size:10px" + (i === sel ? ";font-weight:600" : ""), transform: out ? `rotate(${deg_.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})` : null }, g);
         t.textContent = U.nodeLabel(i);
       }
-      g.addEventListener("mousemove", (ev) => U.tip(ev, `${U.gchip(n.g)} <b>${esc(U.nodeLabel(i))}</b><br>${U.nodeMeta(i)}<br><span class="muted">${d} significant edges here</span>`));
+      g.addEventListener("mousemove", (ev) => U.tip(ev, `${U.gchip(n.g)} <b>${esc(U.nodeLabel(i))}</b><br>${U.nodeMeta(i)}<br><span class="muted">${d} links here</span>`));
       g.addEventListener("mouseleave", (ev) => U.tip(ev));
       if (d) U.focusable(g, `${U.nodeLabel(i)}, ${d} edges`, () => { st.node = i === sel ? "" : String(i); draw(); });
       else g.addEventListener("click", () => { st.node = String(i); draw(); });
@@ -177,15 +178,15 @@
     return (V.metrics[`${st.lens}|${st.geo}|${st.preset}`] || {})[i] || {};
   }
 
-  const glyph = (v) => v === 1 ? '<span style="color:var(--pos)" title="significant +">▲</span>' : v === -1 ? '<span style="color:var(--neg)" title="significant −">▼</span>' :
-    v === 0 ? '<span class="muted" title="estimated, not significant">○</span>' : v === 2 ? '<span class="muted" title="not estimable">·</span>' : '<span class="muted" title="not in this design\'s node set">–</span>';
+  const glyph = (v) => v === 1 ? '<span style="color:var(--pos)" title="linked, moving together">▲</span>' : v === -1 ? '<span style="color:var(--neg)" title="linked, moving apart">▼</span>' :
+    v === 0 ? '<span class="muted" title="tested, not linked">○</span>' : v === 2 ? '<span class="muted" title="not enough data">·</span>' : '<span class="muted" title="not included in this way of looking">–</span>';
 
   function panel(E, deg) {
     const p = $("#panel");
     if (st.node === "") {
       const top = [...deg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
-      p.innerHTML = `<h3>Most connected here</h3><p class="small muted">Degree = number of significant edges under this selection (spec §14.1 allows degree and strength, by sign; no betweenness on signed graphs).</p>
-        <table><thead><tr><th>Series</th><th class="num">edges</th></tr></thead><tbody>` +
+      p.innerHTML = `<h3>Most connected here</h3><p class="small muted">Number of links each indicator has under this selection. Click a row to see its partners.</p>
+        <table><thead><tr><th>Indicator</th><th class="num">links</th></tr></thead><tbody>` +
         top.map(([i, d]) => `<tr tabindex="0" data-i="${i}"><td>${U.gchip(V.nodes[i].g)} ${esc(U.nodeLabel(i, 48))}</td><td class="num">${d}</td></tr>`).join("") + `</tbody></table>`;
       p.querySelectorAll("tr[data-i]").forEach((tr) => { const go = () => { st.node = tr.dataset.i; draw(); }; tr.onclick = go; tr.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
       return;
@@ -196,21 +197,21 @@
     const mrow = (k, t) => { const v = met && met[k]; if (!v) return ""; return `<span class="stat"><b>${k.startsWith("degree") ? v[0] : v[0].toFixed(2)}</b><span>${t}${v[1] != null ? ` [${v[1].toFixed(2)}, ${v[2].toFixed(2)}]` : ""}</span></span>`; };
     const presence = (o) => incOn() ? '<span class="muted">n/a</span>' : U.PRESETS.map((pr) => {
       const hit = edges(st.lens, st.geo, pr).some((e) => (e[0] === i && e[1] === o) || (e[0] === o && e[1] === i));
-      return `<span title="${pr}: ${hit ? "significant" : "not significant / not estimable"}" style="color:${hit ? "var(--ink)" : "var(--ink-3)"}">${hit ? "●" : "○"}</span>`;
+      return `<span title="${U.presetName(pr)}: ${hit ? "linked" : "not linked or not enough data"}" style="color:${hit ? "var(--ink)" : "var(--ink-3)"}">${hit ? "●" : "○"}</span>`;
     }).join("");
     let html = `<p class="small"><button class="link" id="clr">Clear selection</button></p>
       <p>${U.gchip(n.g)} <b>${esc(U.nodeLabel(i))}</b></p><p class="small">${esc(n.d)}</p>
-      <dl class="kv"><dt>Series code</dt><dd class="mono">${esc(n.c)}</dd><dt>Indicator · target</dt><dd>${esc(n.i)} · ${esc(n.t)}</dd><dt>Unit</dt><dd>${esc(n.u)}</dd>
-      <dt>Direction</dt><dd>${n.dir === 1 ? "higher = progress" : n.dir === -1 ? "lower = progress (flipped)" : "not signed"}</dd>
-      <dt>Countries (default)</dt><dd>${n.nc ?? "–"}</dd><dt>Modelled/estimated share</dt><dd>${n.me != null ? Math.round(n.me * 100) + "%" : "–"}</dd>
-      <dt>Series flags</dt><dd>${n.f.length ? n.f.map((f) => `<span class="flag">${esc(f.replace("flag_", "").replace(/_/g, " "))}</span>`).join("") : '<span class="muted small">none</span>'}</dd></dl>
-      <h3>Node metrics (${esc(U.geoName(st.geo))}, ${st.preset})</h3>
-      <div>${st.lens === "C" ? `<span class="stat"><b>${deg.get(i) || 0}</b><span>selected edges</span></span>` :
-        mrow("degree_pos", "degree +") + mrow("degree_neg", "degree −") + mrow("strength_pos", "strength +") + mrow("strength_neg", "strength −") + mrow("expected_influence", "expected infl.")}</div>
-      <p class="small muted">Positive and negative parts are reported separately, never netted (spec §14.1). Bootstrap CIs appear here when the merge provides them.</p>
+      <dl class="kv"><dt>Code</dt><dd class="mono">${esc(n.c)}</dd><dt>Indicator · target</dt><dd>${esc(n.i)} · ${esc(n.t)}</dd><dt>Unit</dt><dd>${esc(n.u)}</dd>
+      <dt>Better is</dt><dd>${n.dir === 1 ? "higher" : n.dir === -1 ? "lower (flipped so higher = better)" : "no clear direction"}</dd>
+      <dt>Countries with data</dt><dd>${n.nc ?? "–"}</dd><dt>Share modelled by UN agencies</dt><dd>${n.me != null ? Math.round(n.me * 100) + "%" : "–"}</dd>
+      <dt>Notes</dt><dd>${n.f.length ? U.flags(n.f.reduce((m, f) => (V.meta.edge_flags.includes(f) ? m | (1 << V.meta.edge_flags.indexOf(f)) : m), 0), V.meta.edge_flags).replace('<span class="muted small">none</span>', n.f.map((f) => esc(f.replace("flag_", "").replace(/_/g, " "))).join(", ")) : '<span class="muted small">none</span>'}</dd></dl>
+      <h3>Links of this indicator (${esc(U.geoName(st.geo))}, ${U.presetName(st.preset)} rule)</h3>
+      <div>${st.lens === "C" ? `<span class="stat"><b>${deg.get(i) || 0}</b><span>links</span></span>` :
+        mrow("degree_pos", "links, together") + mrow("degree_neg", "links, apart") + mrow("strength_pos", "total strength, together") + mrow("strength_neg", "total strength, apart")}</div>
+      <p class="small muted">Synergies and trade-offs are counted separately and never cancelled against each other.</p>
       <h3>Strongest partners (${mine.length})</h3>`;
-    if (!mine.length) html += `<p class="empty">No significant edge for this series under this selection.</p>`;
-    else html += `<div class="small muted" style="display:grid;grid-template-columns:1fr 150px;gap:4px;border-bottom:1px solid var(--rule-2);padding-bottom:3px"><span>Partner · flags</span><span>estimate, 95% CI (−1…+1)</span></div>` +
+    if (!mine.length) html += `<p class="empty">No link for this indicator under this selection.</p>`;
+    else html += `<div class="small muted" style="display:grid;grid-template-columns:1fr 150px;gap:4px;border-bottom:1px solid var(--rule-2);padding-bottom:3px"><span>Partner</span><span>strength and likely range (−1…+1)</span></div>` +
       mine.slice(0, 14).map((e) => {
         const o = e[0] === i ? e[1] : e[0];
         const ag = AGREE.get(Math.min(i, o) + "-" + Math.max(i, o));
@@ -219,14 +220,25 @@
         return `<div style="display:grid;grid-template-columns:1fr 150px;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--rule)">
           <div class="small">${U.gchip(V.nodes[o].g)} <span title="${esc(U.nodeTitle(o))}">${esc(U.nodeLabel(o, 52))}</span></div>
           <div>${U.forestSvg(e[2], e[3], e[4], { w: 150 })}</div>
-          <div class="small muted">${U.robChip(tierOf(e))} n=${e[5]} countries · q ${fmtq(e[6])} · presets L D S ${presence(o)} · designs <span title="A · B within · B between · C · D j→k · D k→j" style="letter-spacing:2px">${agr}</span>${(e[8] & WARN_MASK) ? "<br>" + warn : ""}</div>
+          <div class="small muted">${U.robChip(tierOf(e))} ${e[5]} countries · data rules ${presence(o)} · other views <span title="within · allowing for the economy · across countries · holding others fixed · comes first (each way)" style="letter-spacing:2px">${agr}</span>${(e[8] & WARN_MASK) ? "<br>" + warn : ""}</div>
           <div class="small" style="font-variant-numeric:tabular-nums">${fmt(e[2])} [${fmt(e[3])}, ${fmt(e[4])}]</div></div>`;
       }).join("") + `
-      <p class="small muted">Presets L D S: significant under loose, default and strict (● yes, ○ no). Designs (World, default; order A · B within · B between · C · D j→k · D k→j): ▲ significant +, ▼ significant −, ○ estimated but not significant, · not estimable, – not in that design's node set. D from the final merge.</p>`;
+      <p class="small muted">Data rules: linked under loose, standard and strict (● yes, ○ no). Other views (all countries, standard rule; in order: within countries · allowing for the economy · across countries · holding others fixed · this one first · the partner first): ▲ moving together, ▼ moving apart, ○ tested but not linked, · not enough data, – not included.</p>`;
     p.innerHTML = html;
     $("#clr").onclick = () => { st.node = ""; draw(); };
   }
 
+  {
+    const R = window.RESULTS, ex = U.pickExample(R, "B within M1");
+    U.intro("#intro", {
+      q: "Which individual indicators move together? Every dot is one measured indicator, placed next to the others of its goal. A line joins two indicators whose year-to-year changes tend to go together within countries. Click a dot to see its partners, how strong each link is, and how sure we are.",
+      ex: ex ? `Find <b>${esc(U.rLabel(R, ex.node_a))}</b> (SDG ${U.rGoal(R, ex.node_a)}). One of its strongest partners after allowing for economic growth and inflation is <b>${esc(U.rLabel(R, ex.node_b))}</b> (SDG ${U.rGoal(R, ex.node_b)}): a strength of ${fmt(ex.estimate)} across ${int(ex.n_countries)} countries, on a scale from −1 to +1. Click either dot to see the range we are fairly sure of, and whether the link also shows up in the other views.` : "",
+      read: ["<b>Dot colour</b> = the goal it belongs to. <b>Bigger dot</b> = more links. <b>Hollow dot</b> = no link under this selection.",
+        "<b>Blue solid line</b> = moving together; <b>red dashed</b> = moving apart. <b>Thicker</b> = stronger; <b>more solid</b> = holds under stricter checks.",
+        "In the side panel, a dot with a bar shows the strength and the range we are fairly sure of; a bar that crosses the middle line would mean we cannot tell the direction.",
+        "<b>Data rule</b>: " + U.presetHelp],
+    });
+  }
   controls();
   draw();
 })();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SDG interlinkages v2</title>
+<title>SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 <style>
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 0 40px; }
@@ -27,43 +27,32 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>SDG interlinkages: concept set v2</h1>
-  <p class="subtitle">Five linked views of the estimated networks, for the G3 decision. Clear, sharp and minimal: thin lines, few elements, the goal → target → series hierarchy always visible.</p>
-  <h2 style="margin-top:8px">A guided path: from 17 goals to the links that precede others</h2>
+  <h1>How the Sustainable Development Goals move together</h1>
+  <div id="intro"></div>
+  <h2 style="margin-top:8px">The story in five steps</h2>
   <div class="story" id="story" aria-label="Guided story in steps"></div>
   <div class="nums" id="nums"></div>
-  <p class="small muted" style="margin:0 0 6px">Click a goal for its profile: indicators, what they measure, where we are now, network context and data gaps.</p>
+  <p class="small muted" style="margin:0 0 6px">Click a goal to see its indicators, what they measure, where the world stands now, and its links with other goals.</p>
   <div id="goalkey" style="display:flex;flex-wrap:wrap;gap:6px;margin:0 0 28px" aria-label="The 17 goals: open a goal profile"></div>
   <div class="cards">
     <div class="card"><h2><a href="method.html">Method</a></h2>
-      <p>How the network is built, for an informed non-specialist: data and panel, nodes and direction, changes vs levels, the four designs, placebo and FDR, presets, aggregation, design D's template, and what the method cannot say. Six conceptual diagrams; coverage statement and D disclosure always visible.</p></div>
-    <div class="card"><h2><a href="country.html">Country view</a></h2>
-      <p>One country next to its income group, region, subregion and the world (group networks only; single countries are not estimated), with the country's data coverage, its main trade partners and a reserved slot for Agent 3's data-gap layer.</p></div>
+      <p>How the network is built, in plain language: what a link means, the four ways we look at the data, the chance check, and what the results cannot tell you.</p></div>
+    <div class="card"><h2><a href="a_goal_network.html">Goal network</a></h2>
+      <p>The 17 goals on a circle, with a line between two goals when their indicators tend to move together. Click a goal to go down to its targets and indicators.</p></div>
+    <div class="card"><h2><a href="b_kpi_network.html">Indicator network</a></h2>
+      <p>Every indicator as a dot, grouped by goal. Click one to see which indicators move with it, how strongly, and how sure we are.</p></div>
+    <div class="card"><h2><a href="c_geography.html">Geography</a></h2>
+      <p>The goal network side by side for income groups and world regions, and one link compared across all of them.</p></div>
+    <div class="card"><h2><a href="d_time_spillover.html">Time and spillovers</a></h2>
+      <p>Which changes tend to come first, a year or two before changes in another indicator, and whether changes in trading partners and neighbours show up at home.</p></div>
+    <div class="card"><h2><a href="e_robustness.html">Robustness</a></h2>
+      <p>Which links hold up when the data rules, the method or the countries change, and which ones depend on a single choice.</p></div>
+    <div class="card"><h2><a href="country.html">Country</a></h2>
+      <p>One country next to its income group, region and the world: how much data it contributes, and its main trade partners.</p></div>
     <div class="card"><h2><a href="results.html">Results</a></h2>
-      <p>A plain-language showcase of the main run, from network_findings.md and its tables only: density within vs between, synergy and trade-off split, robustness retention, hubs, strata, D precedence and spillovers, recurring links with near-definitional pairs marked.</p></div>
-    <div class="card"><h2><a href="a_goal_network.html">a · Goal network, drill-down</a></h2>
-      <p>17 goals on a fixed circle. Two thin curves per goal pair: positive pairs bow one way (solid), negative pairs the other (dashed). Select a goal to see its targets linked to partner targets, then a target to see its series and their partners with intervals.</p>
-      <p class="ref">Borrows: UNESCAP SDG 7 map (icon-like goal nodes, thin curved links), IGES target network. Avoids: heavy chords (mock C), sign coded by SDG colour.</p></div>
-    <div class="card"><h2><a href="b_kpi_network.html">b · Indicator (KPI) network</a></h2>
-      <p>Every series in the signed node set on a ring ordered goal → target → indicator, or in goal clusters. Fixed positions across design, place and preset. Node panel: degree and strength by sign, strongest partners with CI, n and q, robustness flags, preset presence and design agreement.</p>
-      <p class="ref">Borrows: IGES in/out/all links for a node, IGES “no data” style, Tripathi et al. hub view. Adds what none of them show: uncertainty, n and the level of analysis on every link.</p></div>
-    <div class="card"><h2><a href="c_geography.html">c · Geography</a></h2>
-      <p>Small multiples of the goal network for income groups, SDG regions or subregions, with linked goal highlighting. Strata that cannot be estimated under a preset are shaded with the reason. Below, one pair's estimate in every stratum on a shared axis (the Q2 view).</p>
-      <p class="ref">Borrows: JRC/SEI side-by-side contexts; NORRAG/Imperial “networks per country grouping”.</p></div>
-    <div class="card"><h2><a href="d_time_spillover.html">d · Time and spillovers (design D)</a></h2>
-      <p>An unrolled t−2 / t−1 / t view of “precedes” links with lag components, own-spillover β per KPI and per stratum, the trade-partner weights behind “partners' lagged Δ”, and the 20 registered cross-KPI pairs. From the final merged run.</p>
-      <p class="ref">New: none of the reviewed tools has lags or data-estimated spillovers.</p></div>
-    <div class="card"><h2><a href="e_robustness.html">e · Robustness and agreement</a></h2>
-      <p>Pair-by-pair agreement across A, B (within and between), C and D, with a pattern summary; what enters and leaves across loose, default and strict; and a survival grid over the one-factor sensitivities of spec §12.</p>
-      <p class="ref">New: the reviewed tools show one link set with no robustness information.</p></div>
-    <div class="card"><h2>Shared grammar</h2>
-      <p><b>Sign:</b> blue solid = positive association (candidate synergy); red dashed = negative (candidate trade-off). Never SDG colours.<br>
-      <b>Goal identity:</b> the official SDG icon (internal use; owner decision 2026-11-29), falling back to the official colour with the printed goal number while an icon file is missing.<br>
-      <b>Strength:</b> line weight. <b>Uncertainty:</b> 95% CI bars, n countries and q next to every estimate.<br>
-      <b>Missing:</b> “not estimable” is shown with its reason, never as “no link”.<br>
-      <b>Wording:</b> co-moves / precedes, never drives / causes / effect.</p></div>
+      <p>What we found, in a few plain sentences, then the detail behind each finding.</p></div>
   </div>
-  <p class="small muted">Keyboard: Tab moves through controls, goals and nodes; Enter selects; arrow keys move within a segmented control. Views keep their state in the URL hash, so a view can be shared. Append <span class="mono">?theme=light</span> or <span class="mono">?theme=dark</span> to force a theme.</p>
+  <p class="small muted">Keyboard: Tab moves through controls, goals and dots; Enter selects; arrow keys move within a group of buttons. Each view keeps its settings in the web address, so you can share exactly what you see.</p>
 </main>
 <script src="data/v2_data.js"></script>
 <script src="data/results.js"></script>
@@ -92,33 +81,44 @@
     const bHigh = bAll.filter((r) => r.retention_share_of_estimable >= 0.75).length;
     const robust = (R.t15b.find((r) => r.class === "robust precedence") || {}).edges;
     const lad = (R.t09b[0] || {}).ladder_robust;
+    // provenance (not shown): steps 1-4 from findings t01, t02, t04, t07, t09b, t15b, t08b (corrected); step 5 from exploratory/income
+    const t3 = U.t3Row(R, "WLD", "default") || {};
     const steps = [
-      ["17 goals, thousands of possible links", `${int(A.significant)}`, `of ${int(A.tested)} series pairs co-move within countries (design A, world): ${int(A.synergy)} candidate synergies, ${int(A.tradeoff)} candidate trade-offs${fam.expected_false_discoveries != null ? `, about ${fam.expected_false_discoveries.toFixed(0)} expected by chance` : ""}.`, "a_goal_network.html", "Explore the goal network", "t01, t02"],
-      ["Most structure is between countries", `${int(Bl.significant)} vs ${int(Bw.significant)}`, `between-country links in levels against within-country links in changes (design B). Accounting for income per head leaves ${int(Blg.significant)} between links.`, "c_geography.html", "Compare places", "t01, t04"],
-      ["What survives scrutiny", `${bHigh} of ${bAll.length}`, `one-factor checks keep at least 75% of B's within links. A's world links fall to ${ret("S-NULLINC", "A") != null ? ret("S-NULLINC", "A").toFixed(2) : "–"} under a same-income placebo: much of A is shared by countries of similar income.`, "e_robustness.html", "See robustness", "t07"],
-      ["Links that precede others", `${int(D2.significant)}`, `of ${int(D2.tested)} ordered pairs: a change in one indicator precedes a change in another (design D). ${lad} are ladder-robust; ${robust} meet every robust-precedence criterion. Given the other block KPIs (Tier 3), ${(U.t3Row(R, "WLD", "default") || {}).selected_cross ?? "–"} cross-KPI link is observed vs ${((U.t3Row(R, "WLD", "default") || {}).expected_cross_like_for_like ?? 0).toFixed(1)} expected by chance (corrected, FD-64). Timing, not causation; D is hypothesis-generating.`, "d_time_spillover.html", "Follow the lags", "t01, t09b, t15b, t08b FD-64"],
+      ["17 goals, thousands of possible links", `${int(A.significant)}`, `of ${int(A.tested)} pairs of indicators move together within countries from year to year: ${int(A.synergy)} possible synergies and ${int(A.tradeoff)} possible trade-offs${fam.expected_false_discoveries != null ? `. About ${fam.expected_false_discoveries.toFixed(0)} of them could be chance` : ""}.`, "a_goal_network.html", "Explore the goal network"],
+      ["Rich and poor countries differ in everything", `${int(Bl.significant)} vs ${int(Bw.significant)}`, `links appear when we compare countries with each other, against only ${int(Bw.significant)} when we follow each country over time. Once national income is taken into account, ${int(Blg.significant)} of the cross-country links remain.`, "c_geography.html", "Compare places"],
+      ["What survives scrutiny", `${bHigh} of ${bAll.length}`, `robustness checks keep at least three in four of the within-country links (after allowing for the economy). The simpler year-to-year links are more fragile: many are shared by countries with similar incomes.`, "e_robustness.html", "See robustness"],
+      ["What tends to come first", `${int(D2.significant)}`, `of ${int(D2.tested)} ordered pairs: a change in one indicator tends to come a year or two before a change in another. ${robust} pass every check. When other indicators are held fixed, ${t3.selected_cross ?? "–"} such link is found against about ${(t3.expected_cross_like_for_like ?? 0).toFixed(1)} expected by chance. Timing is not cause; these are leads to explore.`, "d_time_spillover.html", "Follow the timing"],
     ];
     const story = $("#story");
-    story.innerHTML = steps.map(([t, big, txt, href, go, src], i) => `<div class="step"><div class="n">Step ${i + 1}</div><h3>${t}</h3><div class="big">${big}</div><p>${txt}</p>` +
-      `<a class="go" href="${href}">${go} →</a> <span class="small muted">[${src}]</span></div>`).join("");
+    story.innerHTML = steps.map(([t, big, txt, href, go], i) => `<div class="step"><div class="n">Step ${i + 1}</div><h3>${t}</h3><div class="big">${big}</div><p>${txt}</p>` +
+      `<a class="go" href="${href}">${go} →</a></div>`).join("");
     const X = R.exploratory;
     const inc = (n) => (X && X.income ? X.income.find((r) => r.network === n) : null);
     const iA = inc("A within Delta"), iB = inc("B within M1"), iL = inc("B between levels"), iC = inc("B between changes");
-    story.insertAdjacentHTML("beforeend", iA && iB && iL && iC
-      ? `<div class="step slot"><div class="n">Step 5 · exploratory</div><h3>Is it just income?</h3><div class="big">${int(iL.sig_registered)} → ${int(iL.sig_residual)}</div>` +
-        `<p>Between-country links mostly vanish once GDP per capita is conditioned on (levels; changes ${int(iC.sig_registered)} → ${int(iC.sig_residual)}). Within-country networks keep their size (A ${int(iA.sig_registered)} → ${int(iA.sig_residual)}, B ${int(iB.sig_registered)} → ${int(iB.sig_residual)}) with ${int(iA.sign_reversed + iB.sign_reversed)} sign reversals, but partly different members: ${int(iA.kept_same_sign)} and ${int(iB.kept_same_sign)} kept. Post-registration; association only.</p>` +
-        `<a class="go" href="results.html#explor">See the exploratory checks →</a> <span class="small muted">[exploratory/income/income_summary.csv, FD-61]</span></div>`
-      : `<div class="step slot"><div class="n">Step 5 · coming next</div><h3>Income-residual network and predictive validation</h3><p>Agent 5's exploratory work (expansion plan items 2 and 3) fills this step in automatically when its tables land. Until then there are no numbers here, by design.</p></div>`);
+    if (iA && iB && iL && iC) story.insertAdjacentHTML("beforeend",
+      `<div class="step slot"><div class="n">Step 5 · additional check</div><h3>Is it just income?</h3><div class="big">${int(iL.sig_registered)} → ${int(iL.sig_residual)}</div>` +
+        `<p>Most links between countries disappear once national income is taken into account (for changes: ${int(iC.sig_registered)} → ${int(iC.sig_residual)}). Links within countries stay about as many (${int(iA.sig_registered)} → ${int(iA.sig_residual)} and ${int(iB.sig_registered)} → ${int(iB.sig_residual)}), none flips direction, but partly different pairs come through.</p>` +
+        `<a class="go" href="results.html#explor">See the additional checks →</a></div>`);
+    // intro + example
+    const ex = U.pickExample(R, "A within Delta");
+    U.intro("#intro", {
+      q: "The 17 Sustainable Development Goals are measured by hundreds of indicators. This site asks a simple question: <b>when one indicator changes, which others tend to change with it?</b> Indicators that improve together are possible <i>synergies</i>; indicators where one improves while the other gets worse are possible <i>trade-offs</i>. Everything here is about moving together, not about cause and effect.",
+      ex: ex ? `Take <b>${U.esc(U.rLabel(R, ex.node_a))}</b> (SDG ${U.rGoal(R, ex.node_a)}) and <b>${U.esc(U.rLabel(R, ex.node_b))}</b> (SDG ${U.rGoal(R, ex.node_b)}). Across ${int(ex.n_countries)} countries, in years when one changes, the other tends to change ${ex.estimate > 0 ? "the same way" : "the opposite way"} (correlation ${U.fmt(ex.estimate)} on a scale from −1 to +1). That makes the pair a possible ${ex.estimate > 0 ? "synergy" : "trade-off"}. It does not show that one drives the other.` : "",
+      read: ["<b>Blue solid line:</b> the two move together (possible synergy). <b>Red dashed line:</b> they move in opposite directions (possible trade-off).",
+        "<b>Thicker or more opaque line:</b> a stronger link, or one that holds up under stricter checks.",
+        "<b>Goal icons and colours</b> only identify the goal; they never show whether a link is good or bad.",
+        "<b>No line</b> can mean no link, or too little data to tell: each view says which."],
+    });
   }
   $("#goalkey").innerHTML = V.goals.map((g) => U.goalProfile.button(g.g, U.gchip(g.g, "lg"))).join("");
   U.goalProfile.bind($("#goalkey"));
   { const q = new URLSearchParams(location.search); if (q.get("goal")) U.goalProfile.open(+q.get("goal")); }  // ?goal=3 opens a profile (shareable)
   $("#nums").append(
-    stat(int(k("A").disc), `A pairs significant of ${int(k("A").m)} (World, default)`),
-    stat(int(k("B").disc), `B pairs significant of ${int(k("B").m)}`),
-    stat(int(k("C").sig), `C edges selected of ${int(k("C").est)}`),
-    stat(int(t2), `D precedes pairs of ${int(t2t)} (Tier 2)`),
-    stat(int(t1), "D own-spillover KPIs (Tier 1)"));
+    stat(int(k("A").disc), `pairs move together within countries, of ${int(k("A").m)} tested`),
+    stat(int(k("B").disc), `still linked after allowing for the economy, of ${int(k("B").m)}`),
+    stat(int(k("C").sig), `links when other indicators are held fixed, of ${int(k("C").est)}`),
+    stat(int(t2), `pairs where one change tends to come first, of ${int(t2t)}`),
+    stat(int(t1), "indicators that echo changes in trading partners or neighbours"));
 })();
 </script>
 </body>

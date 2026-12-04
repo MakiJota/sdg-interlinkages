@@ -8,14 +8,15 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Goal network, with drill-down to targets and series</h1>
+  <h1>Goal network</h1>
+  <div id="intro"></div>
   <p class="subtitle" id="sub"></p>
   <div class="controls" id="ctl"></div>
   <div class="legend" id="leg"></div>
   <div class="grid2">
     <div>
-      <svg id="net" viewBox="0 0 700 660" role="group" aria-label="Goal network: 17 SDGs on a circle; lines are counts of significant series pairs"></svg>
-      <details><summary>Table view of every goal pair shown</summary><div id="tbl"></div></details>
+      <svg id="net" viewBox="0 0 700 660" role="group" aria-label="Goal network: 17 SDGs on a circle; lines show how many indicator pairs move together"></svg>
+      <details><summary>Show the same information as a table</summary><div id="tbl"></div></details>
     </div>
     <aside class="panel" id="panel" aria-live="polite"></aside>
   </div>
@@ -34,16 +35,16 @@
     "Cities", "Consumption", "Climate", "Oceans", "Land", "Institutions", "Partnerships"];
   const pos = (g) => { const a = -Math.PI / 2 + (2 * Math.PI * (g - 1)) / 17; return [CX + R * Math.cos(a), CY + R * Math.sin(a), a]; };
 
-  $("main").insertBefore(U.caveat("Each line counts series pairs whose yearly changes co-move significantly (after FDR) under the selected design. A line is a count of associations, not a flow or an effect. Goal position is fixed and carries no meaning."), $("#ctl"));
+  $("main").insertBefore(U.caveat("Each line counts the pairs of indicators, one from each goal, whose yearly changes move together more than chance would give. It is a count of associations, not a flow or an effect. The position of a goal on the circle means nothing."), $("#ctl"));
 
   function controls() {
     const c = $("#ctl"); c.innerHTML = "";
     c.append(
-      U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; draw(); controls(); }),
-      U.select("Geography", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
-      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }),
-      U.seg("Show", [["both", "both signs"], ["pos", "synergies"], ["neg", "trade-offs"]], st.sign, (v) => { st.sign = v; draw(); }),
-      U.seg("Min. pairs per line", [["1", "≥1"], ["2", "≥2"], ["3", "≥3"]], st.min, (v) => { st.min = v; draw(); }));
+      U.seg("How we look", [["A", "Within countries"], ["B", "Allowing for the economy"]], st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; draw(); controls(); }),
+      U.select("Countries", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
+      U.seg("Data rule", U.presetOpts(), st.preset, (v) => { st.preset = v; draw(); }),
+      U.seg("Show", [["both", "both"], ["pos", "synergies"], ["neg", "trade-offs"]], st.sign, (v) => { st.sign = v; draw(); }),
+      U.seg("Hide lines with fewer than", [["1", "1 pair"], ["2", "2 pairs"], ["3", "3 pairs"]], st.min, (v) => { st.min = v; draw(); }));
   }
 
   // goal-pair counts from the series edges, so that robustness tiers and the strict-only toggle apply (item 8)
@@ -71,13 +72,13 @@
     st.save();
     const cnt = V.counts[`${st.lens}|${st.geo}|${st.preset}`] || {};
     const note = U.stratumNote(st.lens, st.geo, st.preset);
-    $("#sub").innerHTML = `Goal × goal · <b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b> · ` +
-      `${int(cnt.m)} series pairs tested, <b>${int(cnt.disc)}</b> significant (${cnt.mt || "BH"} q ≤ 0.05; ≈${cnt.efd ?? "–"} expected false discoveries) · ` +
-      `${int(cnt.rows - cnt.est)} pairs not estimable under this preset`;
+    $("#sub").innerHTML = `<b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · ${U.presetName(st.preset)} data rule · ` +
+      `${int(cnt.m)} indicator pairs tested, <b>${int(cnt.disc)}</b> linked (about ${cnt.efd ?? "–"} of them could be chance) · ` +
+      `${int(cnt.rows - cnt.est)} pairs without enough data`;
     $("#leg").innerHTML = U.legendSign() + U.legendRob() +
       `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="0.8"/></svg>1 pair</span>` +
       `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="2.8"/></svg>≥ 12 pairs</span>` +
-      `<span class="k">${U.gchip(7)} goal identity: official SDG icon (numbered colour square while an icon file is missing)</span>`;
+      `<span class="k">${U.gchip(7)} SDG icon: identifies the goal only</span>`;
     const svg = $("#net"); svg.innerHTML = "";
     if (note) {
       U.s("rect", { x: 40, y: 40, width: W - 80, height: H - 80, class: "na-box", rx: 6 }, svg);
@@ -100,8 +101,8 @@
         const c = (ACC[Math.min(a, b) + "-" + Math.max(a, b)] || {})[sg] || { n: 1, op: 0.55, t: [0, 1, 0] };
         p.dataset.op = (c.op / c.n).toFixed(2);
         p.setAttribute("opacity", p.dataset.op);
-        p.addEventListener("mousemove", (e) => U.tip(e, `${U.gchip(a)} ${U.gchip(b)} <b>${n}</b> ${sg > 0 ? "positive" : "negative"} series pairs<br>` +
-          `<span class="muted">${c.t[0]} robust · ${c.t[1]} significant · ${c.t[2]} flagged · ${k} of ${m} possible pairs estimable</span>`));
+        p.addEventListener("mousemove", (e) => U.tip(e, `${U.gchip(a)} ${U.gchip(b)} <b>${n}</b> indicator pairs ${sg > 0 ? "moving together" : "moving apart"}<br>` +
+          `<span class="muted">${c.t[0]} robust · ${c.t[1]} found · ${c.t[2]} use with care · ${k} of ${m} possible pairs had enough data</span>`));
         p.addEventListener("mouseleave", (e) => U.tip(e));
         links.push(p);
       });
@@ -120,7 +121,7 @@
       const w = within[g];
       if (w && (w[0] || w[1])) {
         const wt = U.s("text", { x: lx, y: ly + 17 + (Math.abs(Math.cos(a)) < 0.2 ? Math.sign(Math.sin(a)) * 6 : 0), "text-anchor": anchor, class: "lbl3" }, grp);
-        wt.textContent = `within: ${w[0]}+ ${w[1]}−`;
+        wt.textContent = `inside the goal: ${w[0]}+ ${w[1]}−`;
       }
       U.focusable(grp, `SDG ${g} ${G.name}`, () => { st.goal = String(g); st.target = ""; draw(); });
       grp.addEventListener("mouseenter", () => highlight(g));
@@ -137,7 +138,7 @@
 
   function table(R0) {
     const r = R0.filter((x) => x[4] + x[5] > 0).sort((a, b) => b[4] + b[5] - a[4] - a[5]);
-    $("#tbl").innerHTML = `<table><thead><tr><th>Goal pair</th><th class="num">+ pairs</th><th class="num">− pairs</th><th class="num">estimable / possible</th></tr></thead><tbody>` +
+    $("#tbl").innerHTML = `<table><thead><tr><th>Goal pair</th><th class="num">moving together</th><th class="num">moving apart</th><th class="num">testable / possible</th></tr></thead><tbody>` +
       r.map(([a, b, k, m, np, nn]) => `<tr><td>${U.gchip(a)} ${U.gchip(b)}</td><td class="num">${np}</td><td class="num">${nn}</td><td class="num">${k} / ${m}</td></tr>`).join("") + "</tbody></table>";
   }
 
@@ -145,19 +146,19 @@
     const p = $("#panel");
     const g = +st.goal;
     if (!g) {
-      p.innerHTML = `<h3>How to read</h3><p class="small">Select a goal (click, or Tab then Enter) to drill down: goal → its targets and their partner targets → series.</p>
-      <p class="small">Lines bow one way for positive and the other for negative pairs, so both are visible for the same goal pair. Width grows with the number of significant series pairs. Pairs within a goal are listed under the goal label.</p>
-      <p class="small muted">Rule: R2 counts of significant pairs (spec §9.1), with “k of m” estimable pairs in each tooltip. A goal pair with no line may be untested: check the table.</p>`;
+      p.innerHTML = `<h3>Start here</h3><p class="small">Click a goal (or Tab to it and press Enter) to go down a level: from the goal to its targets and their partner targets, then to the individual indicators.</p>
+      <p class="small">Synergy lines bend one way and trade-off lines the other, so both stay visible for the same pair of goals. The more indicator pairs, the thicker the line. Links inside a goal are listed under its name.</p>
+      <p class="small muted">No line between two goals can also mean that too few of their indicators could be tested: the table below gives the numbers.</p>`;
       return;
     }
     const G = U.goal(g);
     const partners = R0.filter((r) => r[0] !== r[1] && (r[0] === g || r[1] === g)).map((r) => ({ o: r[0] === g ? r[1] : r[0], k: r[2], m: r[3], np: r[4], nn: r[5] }))
       .sort((a, b) => b.np + b.nn - a.np - a.nn);
     const crumbs = `<p class="small"><button class="link" id="c0">All goals</button> › ${U.gchip(g)} ${esc(G.name)}${st.target ? ` › target ${esc(st.target)}` : ""}</p>
-      <p class="small"><button class="link" data-gp="${g}">Goal profile: indicators, where we are now, data gaps →</button></p>`;
+      <p class="small"><button class="link" data-gp="${g}">Goal profile: indicators, where things stand, data gaps →</button></p>`;
     let html = crumbs;
     if (!st.target) {
-      html += `<h3>Partner goals</h3><table><thead><tr><th>Goal</th><th class="num">+</th><th class="num">−</th><th class="num">est./poss.</th></tr></thead><tbody>` +
+      html += `<h3>Partner goals</h3><table><thead><tr><th>Goal</th><th class="num">together</th><th class="num">apart</th><th class="num">testable / possible</th></tr></thead><tbody>` +
         partners.filter((x) => x.np + x.nn > 0).map((x) => `<tr><td>${U.gchip(x.o)} ${esc(SHORT[x.o - 1])}</td><td class="num">${x.np}</td><td class="num">${x.nn}</td><td class="num">${x.k}/${x.m}</td></tr>`).join("") +
         `</tbody></table><h3>Targets of SDG ${g} → partner targets</h3><div id="bip"></div>`;
     } else {
@@ -175,7 +176,7 @@
     const T = (V.tgt_agg[`${st.lens}|WLD|${st.preset}`] || []).filter((r) => r[4] + r[5] > 0)
       .filter((r) => r[0].split(".")[0] === String(g) || r[1].split(".")[0] === String(g));
     if (st.geo !== "WLD") box.append(h("p", { class: "small muted" }, "Target-level cells are shown for World only in this mock (Phase B: every stratum)."));
-    if (!T.length) { box.append(h("p", { class: "empty" }, "No significant target pairs.")); return; }
+    if (!T.length) { box.append(h("p", { class: "empty" }, "No linked target pairs.")); return; }
     const own = new Set(), oth = new Map();
     const L = T.map(([a, b, k, m, np, nn]) => { const mine = a.split(".")[0] === String(g) ? a : b; const o = mine === a ? b : a; own.add(mine); oth.set(o, +o.split(".")[0]); return [mine, o, np, nn, k, m]; });
     const ownL = [...own].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
@@ -202,28 +203,43 @@
       U.s("rect", { x: xr - 4, y: y - 4, width: 8, height: 8, rx: 1.5, fill: U.goal(oth.get(t)).col }, sv);
       const tx = U.s("text", { x: xr + 10, y: y + 4 }, sv); tx.textContent = t;
     });
-    box.append(h("p", { class: "small muted" }, "Select a target on the left to list its series and their significant partners."));
+    box.append(h("p", { class: "small muted" }, "Click a target on the left to list its indicators and the indicators they move with."));
   }
 
   function series(t) {
     const box = $("#ser");
     const mine = V.nodes.map((n, i) => [n, i]).filter(([n]) => n.t === t).map(([, i]) => i);
     const E = (V.net[`${st.lens}|${st.geo}|${st.preset}`] || []).filter((e) => mine.includes(e[0]) || mine.includes(e[1]));
-    let html = `<h3>Series in target ${esc(t)} (${mine.length})</h3>`;
+    let html = `<h3>Indicators in target ${esc(t)} (${mine.length})</h3>`;
     mine.forEach((i) => {
       const es = E.filter((e) => e[0] === i || e[1] === i).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
       html += `<p class="small" style="margin-top:10px"><b>${esc(U.nodeLabel(i))}</b><br>${U.nodeMeta(i)}</p>`;
-      if (!es.length) { html += `<p class="empty">No significant partner under this selection.</p>`; return; }
+      if (!es.length) { html += `<p class="empty">No linked indicator under this selection.</p>`; return; }
       html += `<table><tbody>` + es.map((e) => {
         const o = e[0] === i ? e[1] : e[0];
         return `<tr><td>${U.gchip(V.nodes[o].g)} <span title="${esc(U.nodeTitle(o))}">${esc(U.nodeLabel(o))}</span></td>
           <td>${U.forestSvg(e[2], e[3], e[4], { w: 90 })}</td><td class="num">${fmt(e[2])}</td><td class="num" title="contributing countries">n=${e[5]}</td></tr>`;
       }).join("") + `</tbody></table>`;
     });
-    html += `<p class="small muted">Dot = pooled estimate, bar = 95% CI, n = contributing countries. Full partner detail and flags: view b.</p>`;
+    html += `<p class="small muted">Dot = how strongly the two move together (−1 to +1); bar = the range we are fairly sure of; n = number of countries. More detail: Indicator network.</p>`;
     box.innerHTML = html;
   }
 
+  // intro + example: the goal pair with the most linked indicator pairs (all countries, standard rule)
+  {
+    const acc = U.goalPairAcc("A", "WLD", "default");
+    const best = Object.entries(acc).filter(([k]) => { const [a, b] = k.split("-"); return a !== b; })
+      .map(([k, v]) => [k, (v[1] || { n: 0 }).n, (v[-1] || { n: 0 }).n]).sort((x, y) => y[1] + y[2] - x[1] - x[2])[0];
+    const [ga, gb] = best ? best[0].split("-").map(Number) : [0, 0];
+    U.intro("#intro", {
+      q: "Which goals tend to move together? Each of the 17 goals sits on the circle. A line between two goals means that some of their indicators tend to change together from year to year, within countries. Click a goal to see which of its targets and indicators are behind the lines.",
+      ex: best ? `${U.gchip(ga)} ${esc(U.goal(ga).name)} and ${U.gchip(gb)} ${esc(U.goal(gb).name)} have the most links: across all countries, <b>${best[1]}</b> pairs of their indicators move together (possible synergies) and <b>${best[2]}</b> move in opposite directions (possible trade-offs). Click either goal to see which indicators these are.` : "",
+      read: ["<b>Blue solid line:</b> indicator pairs that move together (possible synergies). <b>Red dashed:</b> pairs that move apart (possible trade-offs).",
+        "<b>Thicker line:</b> more indicator pairs. <b>More solid line:</b> more of them hold under the strict data rule.",
+        "<b>“How we look”</b> switches between plain within-country changes and the stricter version that allows for economic growth and inflation.",
+        "<b>“Data rule”</b>: " + U.presetHelp],
+    });
+  }
   controls();
   draw();
 })();

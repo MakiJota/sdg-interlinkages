@@ -3,38 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Time and spillovers</title>
+<title>Time and spillovers · SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 </head>
 <body>
 <main class="wrap">
-  <h1>Time: lagged “precedes” links and cross-country spillovers (design D)</h1>
+  <h1>Time and spillovers: what tends to come first</h1>
+  <div id="intro"></div>
   <p class="subtitle" id="sub"></p>
-  <p class="small muted">Source: the final merged run tables; q-values and significance are the pipeline's own (BH, BY under strict, with the §6.4 tail step).</p>
-  <details><summary>Mandatory disclosure for every D output (spec §1.3)</summary><p class="small" id="disc"></p></details>
+  <details><summary>A note on how far to trust this view</summary><p class="small">The tests behind this view were adjusted after feasibility checks showed that the original ones would not work well on these data. They are somewhat generous: read the links as leads to explore, not as firm findings.</p><p class="small muted" id="disc"></p></details>
   <div class="controls" id="ctl"></div>
   <div class="legend" id="leg"></div>
 
-  <h2>1 · Unrolled lag view (Tier 2, marginal precedence)</h2>
-  <p class="small muted">Each KPI appears at three times. An arrow from j at t−1 or t−2 to k at t means Δj at that lag precedes Δk, given k's own past, year effects and lagged macro growth. Line weight = |component| (a1 or a2). Grey arrows are k's own persistence (Tier 1, φ1 and φ2). Timing justifies the direction; it does not establish an effect.</p>
+  <h2>1 · Which changes tend to come first</h2>
+  <p class="small muted">Each indicator appears three times: two years ago, last year and this year. An arrow from indicator j in an earlier year to indicator k this year means that changes in j tend to come before changes in k, after taking k's own past and the state of the economy into account. Thicker arrow = stronger. A grey arrow is k following its own past. Coming first is not the same as causing.</p>
   <div class="grid2">
     <svg id="unroll" role="group" aria-label="Unrolled lag network"></svg>
     <aside class="panel" id="p1" aria-live="polite"></aside>
   </div>
 
-  <h2>2 · Own spillover: home Δk and partners' lagged Δk (Tier 1)</h2>
-  <p class="small muted">β = β1 + β2 on the trade-weighted partner average (CEPII Gravity, 1995–1999 shares, row-standardised), beyond the stratum × year effects and the permuted-W placebo. Showing KPIs significant in this stratum, plus the ten largest |z| otherwise.</p>
+  <h2>2 · Does a change echo what happened in trading partners?</h2>
+  <p class="small muted">For each indicator: does a country's change tend to follow the same indicator's change in its trading partners one or two years earlier? Partners count in proportion to their share of the country's trade (1995–1999). The table shows the indicators where this holds, plus the ten closest others.</p>
   <div id="t1"></div>
 
-  <h2>3 · Who are a country's partners? (the W behind “partners' lagged Δ”)</h2>
+  <h2>3 · Who are a country's trading partners?</h2>
   <div class="controls" id="ctl3"></div>
   <div class="grid2">
     <svg id="radial" viewBox="0 0 680 420" style="max-width:680px" role="img" aria-label="Top trade partners of the selected country"></svg>
     <aside class="panel" id="p3"></aside>
   </div>
 
-  <h2>4 · Registered cross-KPI spillover pairs (Tier 4)</h2>
-  <p class="small muted">The 20 pre-registered pairs (frozen register, P-10). The mechanism in each register entry is a hypothesis, not a finding.</p>
+  <h2>4 · Twenty pairs chosen in advance</h2>
+  <p class="small muted">Twenty specific ideas, written down before any result was seen: does a change in one indicator in trading partners or neighbours come before a change in a different indicator at home? The idea behind each pair is a hypothesis, not a finding.</p>
   <div id="t4"></div>
 </main>
 <script src="data/v2_data.js"></script>
@@ -47,16 +47,16 @@
   U.chrome({ d: true });
   const D = V.D;
   const st = U.state({ geo: "WLD", preset: "default", k: "", iso: "BRA", kpi: "" });
-  $("#disc").textContent = V.meta.amendments_disclosure || "";
-  $("main").insertBefore(U.caveat("“Precedes” is a statement about timing in the data. It is not causation, influence or a spillover effect (spec §14.2)."), $("#ctl"));
+  $("#disc").textContent = U.pubText(V.meta.amendments_disclosure);
+  $("main").insertBefore(U.caveat("“Comes first” is a statement about timing in the data. It is not cause and effect, influence or proof that something spilled over."), $("#ctl"));
   const DF = V.meta.d_flags;
   const T2GEO = ["WLD", "HIC", "UMC", "LIC+LMC"];
   const T1GEO = [...new Set(Object.keys(D.t1).map((k) => k.split("|")[0]))];
 
   function controls() {
     const c = $("#ctl"); c.innerHTML = "";
-    c.append(U.seg("Stratum", T2GEO.map((g) => [g, U.geoName(g)]), st.geo, (v) => { st.geo = v; st.k = ""; draw(); }),
-      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }));
+    c.append(U.seg("Countries", T2GEO.map((g) => [g, U.geoName(g)]), st.geo, (v) => { st.geo = v; st.k = ""; draw(); }),
+      U.seg("Data rule", U.presetOpts(), st.preset, (v) => { st.preset = v; draw(); }));
   }
 
   function draw() {
@@ -64,9 +64,9 @@
     const SO = U.strictOnly() && st.preset !== "strict", DS = U.dStrictSet(st.geo);
     const T = (D.t2[`${st.geo}|${st.preset}`] || []).filter((r) => !SO || DS.has(r[0] + "-" + r[1]));
     const tested = D.t2_tested[`${st.geo}|${st.preset}`];
-    $("#sub").innerHTML = `KPI × country × year template, estimated per stratum · <b>${esc(U.geoName(st.geo))}</b> · preset <b>${st.preset}</b> · lags 1 + 2 · headline rung · ` +
-      `Tier 2: <b>${T.length}</b> ordered pairs pass of ${int(tested)} estimated (≈${(0.05 * T.length).toFixed(1)} expected false discoveries at q 0.05) <br>${U.t3Text(window.RESULTS, st.geo, st.preset)}`;
-    $("#leg").innerHTML = U.legendSign() + U.legendRob() + `<span class="k"><svg width="34" height="10" viewBox="0 0 34 10" style="width:34px;height:10px"><line x1="1" y1="5" x2="33" y2="5" stroke="var(--ink-3)" stroke-width="1"/></svg>own persistence (φ)</span>`;
+    $("#sub").innerHTML = `<b>${esc(U.geoName(st.geo))}</b> · ${U.presetName(st.preset)} data rule · one and two years earlier · ` +
+      `<b>${T.length}</b> ordered pairs where one change tends to come first, of ${int(tested)} tested (about ${(0.05 * T.length).toFixed(1)} could be chance)<br>${U.t3Text(window.RESULTS, st.geo, st.preset)}`;
+    $("#leg").innerHTML = U.legendSign() + U.legendRob() + `<span class="k"><svg width="34" height="10" viewBox="0 0 34 10" style="width:34px;height:10px"><line x1="1" y1="5" x2="33" y2="5" stroke="var(--ink-3)" stroke-width="1"/></svg>an indicator following its own past</span>`;
     unroll(T);
     tier1();
     radial();
@@ -79,7 +79,7 @@
     const kpis = [...new Set(T.flatMap((r) => [r[0], r[1]]))].sort((a, b) => (V.nodes[a].g || 99) - (V.nodes[b].g || 99) || V.nodes[a].c.localeCompare(V.nodes[b].c));
     const rowH = 22, top = 34, Hh = Math.max(120, top + kpis.length * rowH + 10), Wd = 1000;
     svg.setAttribute("viewBox", `0 0 ${Wd} ${Hh}`);
-    if (!kpis.length) { const t = U.s("text", { x: 20, y: 40, class: "lbl2" }, svg); t.textContent = "No ordered pair passes in this stratum under this preset."; $("#p1").innerHTML = ""; return; }
+    if (!kpis.length) { const t = U.s("text", { x: 20, y: 40, class: "lbl2" }, svg); t.textContent = "No pair passes here under this data rule."; $("#p1").innerHTML = ""; return; }
     const X = { 2: 280, 1: 500, 0: 720 };
     const Y = (i) => top + kpis.indexOf(i) * rowH;
     [["t − 2", 2], ["t − 1", 1], ["t", 0]].forEach(([t, l]) => { const e = U.s("text", { x: X[l], y: 16, "text-anchor": "middle", style: "font-weight:600" }, svg); e.textContent = t; });
@@ -99,7 +99,7 @@
         const sg = a > 0 ? 1 : -1;
         const p = U.s("path", { d: U.curve(X[lag] + 5, Y(j), X[0] - 8, Y(k), lag === 2 ? 0.05 : 0.08), fill: "none", stroke: U.signColor(sg), "stroke-dasharray": U.signDash(sg),
           "stroke-width": ((0.6 + 6 * Math.min(0.4, Math.abs(a))) * U.ROB.wk[U.dTier(r)]).toFixed(2), opacity: on ? U.ROB.op[U.dTier(r)] : 0.05, "marker-end": `url(#arr-${sg > 0 ? "pos" : "neg"})` }, g);
-        p.addEventListener("mousemove", (e) => U.tip(e, `Δ <b>${esc(U.nodeLabel(j))}</b> at t−${lag} precedes Δ <b>${esc(U.nodeLabel(k))}</b> at t<br>a${lag} = ${fmt(a)} · total b = ${fmt(b)} [${fmt(r[5])}, ${fmt(r[6])}] · q ${fmtq(r[8])} · n=${r[9]}`));
+        p.addEventListener("mousemove", (e) => U.tip(e, `A change in <b>${esc(U.nodeLabel(j))}</b> ${lag} year${lag > 1 ? "s" : ""} earlier tends to come before a change in <b>${esc(U.nodeLabel(k))}</b><br>strength ${fmt(b)} (likely range ${fmt(r[5])} to ${fmt(r[6])}) · ${r[9]} countries`));
         p.addEventListener("mouseleave", (e) => U.tip(e));
       });
     });
@@ -113,22 +113,22 @@
           t.textContent = U.nodeLabel(i);
           const tt = U.s("title", {}, t); tt.textContent = U.nodeTitle(i);
         }
-        if (l === 0) U.focusable(grp, `${U.nodeLabel(i)} at t: show what precedes it`, () => { st.k = i === sel ? "" : String(i); draw(); });
+        if (l === 0) U.focusable(grp, `${U.nodeLabel(i)} this year: show what comes before it`, () => { st.k = i === sel ? "" : String(i); draw(); });
       });
     });
     // panel
     const p = $("#p1");
-    if (sel == null) { p.innerHTML = `<h3>Select a KPI at t</h3><p class="small">Click a square in the right-hand column (or Tab to it and press Enter) to see which KPIs' past changes precede it, with the lag 1 and lag 2 components and their uncertainty.</p>`; return; }
+    if (sel == null) { p.innerHTML = `<h3>Pick an indicator</h3><p class="small">Click a square in the right-hand column (“this year”), or Tab to it and press Enter, to see which indicators' earlier changes tend to come before it, and which it comes before.</p>`; return; }
     const inc = T.filter((r) => r[1] === sel), out = T.filter((r) => r[0] === sel);
     const phi = t1[sel] && t1[sel].phi;
     const row = (r, o) => `<div style="padding:6px 0;border-bottom:1px solid var(--rule)"><div class="small">${U.gchip(V.nodes[o].g)} ${esc(U.nodeLabel(o, 50))}</div>
       <div>${U.forestSvg(r[2], r[5], r[6], { w: 150, min: -0.6, max: 0.6 })} <span class="small">b ${fmt(r[2])} [${fmt(r[5])}, ${fmt(r[6])}]</span></div>
-      <div class="small muted">a1 (t−1) ${fmt(r[3])} · a2 (t−2) ${fmt(r[4])} · z ${fmt(r[7], 1)} · q ${fmtq(r[8])} · n=${r[9]}</div><div>${U.robChip(U.dTier(r))} ${U.flags(r[10], DF)}</div></div>`;
+      <div class="small muted">one year earlier ${fmt(r[3])} · two years earlier ${fmt(r[4])} · ${r[9]} countries</div><div>${U.robChip(U.dTier(r))} ${U.flags(r[10], DF)}</div></div>`;
     p.innerHTML = `<p>${U.gchip(V.nodes[sel].g)} <b>${esc(U.nodeLabel(sel))}</b></p><p>${U.nodeMeta(sel)}</p>
       <p class="small">Own persistence φ = ${phi ? fmt(phi[0]) + (phi[1] != null ? ` [${fmt(phi[1])}, ${fmt(phi[2])}]` : "") : "–"}</p>
-      <h3>Preceded by (${inc.length})</h3>${inc.map((r) => row(r, r[0])).join("") || '<p class="empty">none</p>'}
-      <h3>Precedes (${out.length})</h3>${out.map((r) => row(r, r[1])).join("") || '<p class="empty">none</p>'}
-      <p class="small muted">Axis −0.6…+0.6 within-country SD units. Wording: “Δj at t−1 and t−2 precedes Δk at t, given k's own past, year effects and lagged macro growth.”</p>`;
+      <h3>Comes after (${inc.length})</h3>${inc.map((r) => row(r, r[0])).join("") || '<p class="empty">none</p>'}
+      <h3>Comes before (${out.length})</h3>${out.map((r) => row(r, r[1])).join("") || '<p class="empty">none</p>'}
+      <p class="small muted">Scale −0.6 … +0.6: how much k tends to change after a typical change in j. Read as “changes in j tend to come before changes in k”, nothing more.</p>`;
   }
 
   function tier1() {
@@ -138,13 +138,13 @@
     const rest = rows.filter(([, v]) => !v.beta[5] && v.beta[3] != null).sort((a, b) => Math.abs(b[1].beta[3]) - Math.abs(a[1].beta[3])).slice(0, 10);
     const show = [...sig.sort((a, b) => b[1].beta[0] - a[1].beta[0]), ...rest];
     const strataCells = (i) => T1GEO.map((g) => { const v = (D.t1[`${g}|${st.preset}`] || {})[i]; const b = v && v.beta;
-      return b ? `<span title="${esc(U.geoName(g))}: β ${fmt(b[0])}, q ${fmtq(b[4])}" style="color:${b[5] ? U.signColor(b[0]) : "var(--ink-3)"}">${b[5] ? (b[0] > 0 ? "▲" : "▼") : "○"}</span>` : `<span class="muted" title="${esc(U.geoName(g))}: not estimated">·</span>`; }).join("");
-    $("#t1").innerHTML = `<p class="small">${sig.length} of ${rows.length} estimated KPIs pass in ${esc(U.geoName(st.geo))} (${st.preset}).</p>
-      <table><thead><tr><th>KPI</th><th>β and 95% CI (−0.6 … +0.6)</th><th class="num">β</th><th class="num">β1 · β2</th><th class="num">q</th><th class="num">n</th><th class="num">partner share obs.</th><th title="${esc(T1GEO.map(U.geoName).join(" · "))}">strata ${esc(T1GEO.length)}</th><th>flags</th></tr></thead><tbody>` +
+      return b ? `<span title="${esc(U.geoName(g))}: ${fmt(b[0])}" style="color:${b[5] ? U.signColor(b[0]) : "var(--ink-3)"}">${b[5] ? (b[0] > 0 ? "▲" : "▼") : "○"}</span>` : `<span class="muted" title="${esc(U.geoName(g))}: not enough data">·</span>`; }).join("");
+    $("#t1").innerHTML = `<p class="small">For ${sig.length} of ${rows.length} indicators, changes echo trading partners in ${esc(U.geoName(st.geo))} (${U.presetName(st.preset)} rule).</p>
+      <table><thead><tr><th>Indicator</th><th>strength and likely range (−0.6 … +0.6)</th><th class="num">strength</th><th class="num">1 · 2 years</th><th class="num">countries</th><th class="num">partners with data</th><th title="${esc(T1GEO.map(U.geoName).join(" · "))}">other groups</th><th>notes</th></tr></thead><tbody>` +
       show.map(([i, v]) => { const b = v.beta; return `<tr><td>${U.gchip(V.nodes[i].g)} <span title="${esc(U.nodeTitle(i))}">${esc(U.nodeLabel(i))}</span></td>
         <td>${U.forestSvg(b[0], b[1], b[2], { w: 170, min: -0.6, max: 0.6, sig: b[5] })}</td><td class="num">${fmt(b[0])}</td><td class="num small">${fmt(b[8])} · ${fmt(b[9])}</td>
-        <td class="num">${fmtq(b[4])}</td><td class="num">${b[6]}</td><td class="num">${b[10] != null ? Math.round(b[10] * 100) + "%" : "–"}</td><td style="letter-spacing:2px">${strataCells(i)}</td><td>${U.flags(b[7], DF)}</td></tr>`; }).join("") +
-      `</tbody></table><p class="small muted">Strata column, in order: ${esc(T1GEO.map(U.geoName).join(" · "))}. ▲▼ significant, ○ estimated not significant, · not estimated. Wording: “Δk at home co-moves with partners' lagged Δk, beyond [rung] and the permuted-W placebo.” Never “spillover effect”.</p>`;
+        <td class="num">${b[6]}</td><td class="num">${b[10] != null ? Math.round(b[10] * 100) + "%" : "–"}</td><td style="letter-spacing:2px">${strataCells(i)}</td><td>${U.flags(b[7], DF)}</td></tr>`; }).join("") +
+      `</tbody></table><p class="small muted">Other groups, in order: ${esc(T1GEO.map(U.geoName).join(" · "))}. ▲▼ found (same or opposite direction), ○ tested but not found, · not enough data. Read as “changes at home tend to follow partners' earlier changes”, not as proof that anything spilled over.</p>`;
   }
 
   function radial() {
@@ -165,23 +165,35 @@
     const cty = V.countries[st.iso] || [];
     const sum = P.reduce((s, x) => s + x[1], 0);
     $("#p3").innerHTML = `<dl class="kv"><dt>Region</dt><dd>${esc(cty[1] || "–")}</dd><dt>Subregion</dt><dd>${esc(cty[2] || "–")}</dd><dt>Income group</dt><dd>${esc(cty[3] || "–")}</dd>
-      <dt>Top-8 share of W</dt><dd>${(sum * 100).toFixed(0)}%</dd></dl>
-      <p class="small">Line weight = row-standardised trade weight w<sub>cd</sub> (mean bilateral trade 1995–1999). For each KPI, “partners' lagged Δ” is the w-weighted average of these partners' standardised Δ at t−1 and t−2, defined only when the observed partners carry ≥ θ of the weight (θ = 0.3 / 0.5 / 0.7 by preset). No partner value is filled.</p>
-      <p class="small muted">β is estimated per stratum, not per country. This view explains the weights; it does not show a country-specific estimate. Source: CEPII Gravity (Etalab 2.0).</p>`;
+      <dt>Top-8 share of trade</dt><dd>${(sum * 100).toFixed(0)}%</dd></dl>
+      <p class="small">Thicker line = larger share of the country's trade (average 1995–1999). The “partners' earlier change” used above is the average of these partners' changes, weighted by these shares. It is only used when enough of the partners have data (30%, 50% or 70% of the trade, by data rule); no missing value is filled in.</p>
+      <p class="small muted">The patterns above are estimated for groups of countries, not for this one country; this panel only shows who counts as a partner. Trade data: CEPII Gravity (Etalab Open Licence 2.0).</p>`;
   }
 
   function tier4() {
     const R = D.t4.filter((r) => r[3] === st.preset);
-    $("#t4").innerHTML = R.length ? `<table><thead><tr><th>j (partners, lagged)</th><th>k (home)</th><th>W</th><th>s and 95% CI (−0.6 … +0.6)</th><th class="num">s</th><th class="num">s1 · s2</th><th class="num">q</th><th class="num">n</th><th>flags</th></tr></thead><tbody>` +
+    $("#t4").innerHTML = R.length ? `<table><thead><tr><th>In partners, earlier</th><th>At home</th><th>partners by</th><th>strength and likely range (−0.6 … +0.6)</th><th class="num">strength</th><th class="num">1 · 2 years</th><th class="num">countries</th><th>notes</th></tr></thead><tbody>` +
       R.sort((a, b) => (b[9] - a[9]) || Math.abs(b[7] || 0) - Math.abs(a[7] || 0)).map((r) => `<tr><td>${U.gchip(V.nodes[r[0]].g)} <span title="${esc(V.nodes[r[0]].d)}">${esc(U.nodeLabel(r[0]))}</span></td>
-        <td>${U.gchip(V.nodes[r[1]].g)} <span title="${esc(V.nodes[r[1]].d)}">${esc(U.nodeLabel(r[1]))}</span></td><td class="small">${r[2] === "trade_fixed" ? "trade" : "contiguity"}</td>
+        <td>${U.gchip(V.nodes[r[1]].g)} <span title="${esc(V.nodes[r[1]].d)}">${esc(U.nodeLabel(r[1]))}</span></td><td class="small">${r[2] === "trade_fixed" ? "trade" : "shared border"}</td>
         <td>${U.forestSvg(r[4], r[5], r[6], { w: 160, min: -0.6, max: 0.6, sig: r[9] })}</td><td class="num">${fmt(r[4])}</td><td class="num small">${fmt(r[12])} · ${fmt(r[13])}</td>
-        <td class="num">${fmtq(r[8])}</td><td class="num">${r[10]}</td><td>${U.flags(r[11], DF)}</td></tr>`).join("") + `</tbody></table>
-        <p class="small muted">Wording: “Δk at home co-moves with partners' lagged Δj, beyond home Δj, [rung] and the permuted-W placebo.” q is within the Tier 4 family of this preset.</p>` : `<p class="empty">No Tier 4 rows.</p>`;
+        <td class="num">${r[10]}</td><td>${U.flags(r[11], DF)}</td></tr>`).join("") + `</tbody></table>
+        <p class="small muted">Read as “changes at home tend to follow earlier changes in partners”. A filled dot means the pair passes the chance check among these twenty.</p>` : `<p class="empty">No results under this data rule.</p>`;
   }
 
   controls();
   draw();
+  {
+    const rows = (D.t2["WLD|default"] || []).slice().sort((a, b) => (U.dTier(a) - U.dTier(b)) || Math.abs(b[2]) - Math.abs(a[2]));
+    const r = rows[0];
+    U.intro("#intro", {
+      q: "Some changes may come before others. This view follows each country over time and asks whether a change in one indicator tends to be followed, one or two years later, by a change in another, and whether changes in a country's trading partners show up at home a year later. Timing can hint at a mechanism, but it is not proof of one.",
+      ex: r ? `Across all countries, changes in <b>${esc(U.nodeLabel(r[0]))}</b> tend to come one or two years before changes in <b>${esc(U.nodeLabel(r[1]))}</b> (${r[9]} countries; ${r[2] > 0 ? "same" : "opposite"} direction). ${U.dTier(r) === 0 ? "This is one of the links that also survive when we remove what countries of the same income and region share." : ""} Click it in the right-hand column of the first chart to see the detail.` : "",
+      read: ["<b>Columns</b> = two years ago, last year, this year. <b>Arrows</b> run from an earlier change to a later one.",
+        "<b>Blue solid</b> = an earlier rise goes with a later rise; <b>red dashed</b> = with a later fall. <b>More solid</b> = holds under stricter checks.",
+        "<b>Tables</b>: the dot is the strength, the bar the range we are fairly sure of; ▲▼ show whether the pattern is found in other groups of countries.",
+        "<b>Data rule</b>: " + U.presetHelp],
+    });
+  }
 })();
 </script>
 </body>

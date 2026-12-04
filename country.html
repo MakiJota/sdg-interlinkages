@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Country view</title>
+<title>Country · SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 <style>
   .nets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 24px; }
@@ -17,9 +17,10 @@
 <main class="wrap">
   <h1 id="h1">Country view</h1>
   <p class="subtitle" id="sub"></p>
+  <div id="intro"></div>
   <div class="controls" id="ctl"></div>
   <div class="legend" id="leg"></div>
-  <p class="small muted" style="max-width:900px">Networks are estimated for <b>groups of countries</b>, never for one country alone: a single country has too few years for a reliable estimate (spec §13.7). This page therefore shows the networks of the groups the country belongs to, side by side with the world, and how much of the country's own data feeds them.</p>
+  <p class="small muted" style="max-width:900px">Links are only worked out for <b>groups of countries</b>, never for one country alone: a single country has too few years of data for a reliable answer. This page therefore shows the networks of the groups the country belongs to, next to the world, and how much of the country's own data goes into them.</p>
   <div class="nets" id="nets"></div>
 
   <div class="grid2" style="margin-top:28px">
@@ -29,13 +30,13 @@
       <div class="cov" id="cov"></div>
     </div>
     <aside class="panel">
-      <h3>Main trade partners (weights W, design D)</h3>
+      <h3>Main trade partners</h3>
       <div id="partners"></div>
-      <p class="small muted">Row-standardised bilateral trade, 1995–1999 (CEPII Gravity, Etalab 2.0). D's partner averages use these weights; D is estimated per stratum, not per country.</p>
+      <p class="small muted">Share of the country's trade with each partner, averaged over 1995–1999 (source: CEPII Gravity, Etalab 2.0 licence). The “spillovers” check on the Time page uses these shares to average what happens in a country's trade partners.</p>
     </aside>
   </div>
 
-  <h2>Where the network can and cannot be estimated (data-gap layer, exploratory)</h2>
+  <h2>Where there is enough data, and where there is not</h2>
   <div id="gaps"></div>
 </main>
 <script src="data/v2_data.js"></script>
@@ -48,15 +49,16 @@
   U.chrome();
   const C = window.COUNTRY;
   const st = U.state({ iso: "BRA", lens: "A", preset: "default" });
+  const GAPTXT = { "no signed series": "no indicator with a clear better direction", "no passing pair": "no pair with enough data", "stratum not estimable": "too few countries with data" };
   const INC = { "Low income": "LIC", "Lower middle income": "LMC", "Upper middle income": "UMC", "High income": "HIC" };
-  $("main").insertBefore(U.caveat("Group networks show co-movement among the member countries. They describe the group, not this country; the country's own links are not estimated."), $("#ctl"));
+  $("main").insertBefore(U.caveat("Each small network shows which goals move together across the countries in that group. It describes the group, not this one country, and shows association, not cause and effect."), $("#ctl"));
 
   function controls() {
     const c = $("#ctl"); c.innerHTML = "";
     const isos = Object.keys(V.countries).filter((k) => C && C.coverage[k]).sort((a, b) => V.countries[a][0].localeCompare(V.countries[b][0]));
     c.append(U.select("Country", isos.map((k) => [k, V.countries[k][0]]), st.iso, (v) => { st.iso = v; draw(); }),
-      U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.lens, (v) => { st.lens = v; draw(); }),
-      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }));
+      U.seg("How we look", [["A", "within countries"], ["B", "allowing for the economy"]], st.lens, (v) => { st.lens = v; draw(); }),
+      U.seg("Data rule", U.presetOpts(), st.preset, (v) => { st.preset = v; draw(); }));
   }
 
   function mini(lens, geo, title) {
@@ -71,11 +73,11 @@
       box.append(h("p", {}, ""));
       U.s("rect", { x: 12, y: 14, width: S - 24, height: S - 26, rx: 4, class: "na-box" }, svg);
       const fo = U.s("foreignObject", { x: 26, y: 90, width: S - 52, height: 90 }, svg);
-      fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:11px;color:var(--ink-2);text-align:center">${esc(note || "no " + lens + " network is estimated for this group")}</div>`;
+      fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:11px;color:var(--ink-2);text-align:center">${esc(note || "No network for this group with this way of looking")}</div>`;
       box.append(svg);
       return box;
     }
-    box.append(h("p", {}, `${int(cnt.disc ?? cnt.sig)} significant of ${int(cnt.m ?? cnt.est)} tested · ≈${cnt.efd ?? "–"} expected false`));
+    box.append(h("p", {}, `${int(cnt.disc ?? cnt.sig)} links found among ${int(cnt.m ?? cnt.est)} pairs tested`));
     const ACC = U.goalPairAcc(lens, geo, st.preset);
     for (const [k, v] of Object.entries(ACC)) {
       const [a, b] = k.split("-").map(Number);
@@ -97,52 +99,61 @@
     st.save();
     const cty = V.countries[st.iso] || [st.iso, "", "", ""];
     const inc = INC[cty[3]];
-    $("#h1").textContent = `Country view · ${cty[0]}`;
-    $("#sub").innerHTML = `${esc(cty[1])} · ${esc(cty[2])} · ${esc(cty[3] || "income group not classified")} · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b>`;
+    $("#h1").textContent = `Country · ${cty[0]}`;
+    $("#sub").innerHTML = `${esc(cty[1])} · ${esc(cty[2])} · ${esc(cty[3] || "income group not classified")} · ${esc(U.LENS[st.lens].short)} · ${U.presetName(st.preset)} data rule`;
     $("#leg").innerHTML = U.legendSign() + U.legendRob();
     const nets = $("#nets"); nets.innerHTML = "";
     nets.append(mini(st.lens, "WLD", "World"));
-    if (inc) nets.append(mini(st.lens, inc, `Income group · ${U.geoName(inc)}`));
-    if (cty[1]) nets.append(mini(st.lens, cty[1], `SDG region · ${cty[1]}`));
-    if (cty[2]) nets.append(mini(st.lens, cty[2], `Subregion · ${cty[2]}`));
+    if (inc) nets.append(mini(st.lens, inc, `Income group: ${U.geoName(inc)}`));
+    if (cty[1]) nets.append(mini(st.lens, cty[1], `Region: ${cty[1]}`));
+    if (cty[2]) nets.append(mini(st.lens, cty[2], `Subregion: ${cty[2]}`));
     // coverage
     const cv = (C.coverage[st.iso] || {})[st.preset];
     const den = C.a_series_by_goal;
-    $("#covnote").textContent = cv ? `${cty[0]} contributes ${cv.series} series and ${int(cv.pairs)} series pairs to design A under the ${st.preset} preset. ` +
-      "Bars: series of each goal that the country contributes, out of the series of that goal in A's node set. " + C.note : "No A coverage for this country under this preset.";
+    $("#covnote").textContent = cv ? `${cty[0]} has enough data for ${cv.series} indicators, which form ${int(cv.pairs)} indicator pairs, under the ${U.presetName(st.preset)} data rule. ` +
+      "Bars: for each goal, how many of its indicators this country has enough data for, out of all the goal's indicators in the analysis. This is a count of data, not a result for the country." : "This country has no usable data under this data rule.";
     const rows = [];
     for (let g = 1; g <= 17; g++) {
       const d = den[String(g)] || 0, n = cv ? cv.by_goal[String(g)] || 0 : 0;
       rows.push(`<div class="r"><span>${U.gchip(g)} ${esc(U.goal(g).name)}</span><span style="display:flex;height:10px;background:var(--panel);border:1px solid var(--rule)">` +
         `<span style="width:${d ? (100 * n) / d : 0}%;background:var(--ink-3)"></span></span><span class="num" style="text-align:right">${d ? `${n} / ${d}` : "no series"}</span></div>`);
     }
-    $("#cov").innerHTML = rows.join("") + `<p class="small muted">Design A's coverage only (the widest node set). SDG 13 has no country-level node in any design.</p>`;
+    $("#cov").innerHTML = rows.join("") + `<p class="small muted">Counted for the “within countries” view, which uses the most indicators. Goal 13 (climate) has no country-level indicator in the analysis.</p>`;
     // partners
     const P = V.wtop[st.iso] || [];
-    $("#partners").innerHTML = P.length ? `<table><tbody>${P.map(([iso, w]) => `<tr><td>${esc((V.countries[iso] || [iso])[0])}</td><td style="width:110px"><span style="display:block;height:8px;width:${Math.round(100 * w / P[0][1])}%;background:var(--ink-3)"></span></td><td class="num">${(w * 100).toFixed(0)}%</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No trade weights.</p>';
-    // data-gap layer (Agent 3, expansion item 6): goal_stratum_long.csv
+    $("#partners").innerHTML = P.length ? `<table><tbody>${P.map(([iso, w]) => `<tr><td>${esc((V.countries[iso] || [iso])[0])}</td><td style="width:110px"><span style="display:block;height:8px;width:${Math.round(100 * w / P[0][1])}%;background:var(--ink-3)"></span></td><td class="num">${(w * 100).toFixed(0)}%</td></tr>`).join("")}</tbody></table>` : '<p class="empty">No trade data for this country.</p>';
+    // data-gap layer (02_eda/outputs/data_gaps/goal_stratum_long.csv, via build_country_data.py)
     const G = C.data_gaps;
     const GS = G && G.goal_stratum;
     if (!GS) {
-      $("#gaps").innerHTML = `<div class="slot"><b>Slot reserved.</b> Agent 3's data-gap layer is not available yet. When it appears in <span class="mono">${esc(C.data_gaps_path)}</span>, run <span class="mono">python -m uv run python 05_visualization/concepts/v2/build_country_data.py</span>.</div>`;
+      $("#gaps").innerHTML = `<p class="empty">This information is not available yet.</p>`;
     } else {
       const cols = [["WLD", "World"], [inc, inc ? U.geoName(inc) : null], [cty[1], cty[1]]].filter((c) => c[0] && GS[`${st.lens}|${c[0]}|${st.preset}`]);
       const cell = (geo, g) => {
         const c = (GS[`${st.lens}|${geo}|${st.preset}`] || {})[String(g)];
         if (!c) return `<td class="small muted">–</td>`;
-        if (c.status !== "ok") return `<td class="small"><span class="flag${c.status === "no signed series" ? "" : " warn"}">${esc(c.status)}</span></td>`;
+        if (c.status !== "ok") return `<td class="small"><span class="flag${c.status === "no signed series" ? "" : " warn"}">${esc(GAPTXT[c.status] || c.status)}</span></td>`;
         return `<td class="small"><span style="display:block;height:7px;width:110px;background:var(--panel);border:1px solid var(--rule)"><span style="display:block;height:100%;width:${Math.round(100 * (c.share || 0))}%;background:var(--ink-3)"></span></span>` +
-          `${Math.round(100 * (c.share || 0))}% of pairs pass · ${c.k} of ${c.m} series usable · fill ${Math.round(100 * (c.fill || 0))}%</td>`;
+          `${Math.round(100 * (c.share || 0))}% of pairs have enough data · ${c.k} of ${c.m} indicators usable · ${Math.round(100 * (c.fill || 0))}% of country-years filled</td>`;
       };
-      $("#gaps").innerHTML = `<p class="small muted">Per goal and stratum, design ${st.lens}, preset ${st.preset}. <b>Share of pairs passing</b> the overlap rule; <b>k of m series usable</b> = signed series in at least one passing pair, out of the signed series eligible; <b>fill</b> = observed share of possible country-years. Labels mark cells that cannot be estimated. Source: Agent 3, <span class="mono">02_eda/outputs/data_gaps/goal_stratum_long.csv</span> (${esc(G.label || "exploratory")}; see ${esc(G.writeup)}). A pairs count year-to-year changes only. Subregions are not in this layer.</p>
+      $("#gaps").innerHTML = `<p class="small muted">For each goal and group of countries (${esc(U.LENS[st.lens].short || U.LENS[st.lens].long)}, ${U.presetName(st.preset)} data rule): the <b>share of indicator pairs with enough data</b> to be tested; how many of the goal's <b>indicators are usable</b> (part of at least one testable pair); and how much of the possible <b>country-year data is filled</b>. A label marks a goal that cannot be analysed for that group. Subregions are not shown here.</p>
         <div style="overflow:auto"><table><thead><tr><th>Goal</th>${cols.map((c) => `<th>${esc(c[1])}</th>`).join("")}</tr></thead><tbody>` +
         Array.from({ length: 17 }, (_, i) => i + 1).map((g) => `<tr><td class="small">${U.gchip(g)} ${esc(U.goal(g).name)}</td>${cols.map((c) => cell(c[0], g)).join("")}</tr>`).join("") +
-        `</tbody></table></div><p class="small muted">Other files in the layer: ${G.files.map((f) => `<span class="mono">${esc(f)}</span>`).join(", ")}.</p>`;
+        `</tbody></table></div>`;
     }
   }
 
   controls();
   draw();
+  // intro example: the selected country's own coverage, read from the data
+  (function () {
+    const cty = V.countries[st.iso] || [st.iso], cv = (C.coverage[st.iso] || {})[st.preset], cs = (C.coverage[st.iso] || {}).strict;
+    U.intro("#intro", {
+      q: "Pick a country to see the networks of the groups it belongs to: the world, its income group, its region and subregion. Links are never worked out for one country alone, so this page shows the groups next to each other, plus how much data the country itself adds.",
+      ex: cv ? `<b>${esc(cty[0])}</b> has enough data for ${cv.series} indicators (${int(cv.pairs)} indicator pairs) under the standard data rule${cs ? `, and ${cs.series} indicators under the strict rule` : ""}. Its networks below are those of the groups it belongs to.` : "",
+      read: ["Each circle has the 17 goals around the edge. A line joins two goals whose indicators move together (solid) or in opposite directions (dashed).", "Thicker lines mean more indicator pairs; fainter lines mean weaker evidence.", "A grey box means there is not enough data for that group.", "The bars below count the country's own data, goal by goal. They are not results for the country."],
+    });
+  })();
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robustness and agreement</title>
+<title>Robustness · SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 <style>
   .agree td.g { text-align: center; width: 46px; font-size: 13px; }
@@ -14,12 +14,15 @@
 </head>
 <body>
 <main class="wrap">
-  <h1>Robustness: do designs, presets and sensitivities agree?</h1>
-  <p class="subtitle">World · default preset unless stated · A–C from <span id="src"></span>; D from the final merge</p>
+  <h1>Robustness: do the results hold up?</h1>
+  <p class="subtitle">All countries together, standard data rule, unless stated otherwise</p>
+  <!-- provenance: A–C from V.meta.abc_source; D from the final merge -->
+  <div id="intro"></div>
   <div id="cav"></div>
 
-  <h2>1 · Agreement across designs, pair by pair</h2>
-  <p class="small muted">Every series pair that is significant in at least one of A, B within, C or D (either direction), at World under the default preset. Designs answer different questions (pooled within vs two-way FE with macro controls vs conditional on the block vs lagged), so disagreement is information, not error. ▲ significant positive, ▼ significant negative, ○ estimated but not significant, · not estimable, – not in that design's node set.</p>
+  <h2>1 · Do the four ways of looking agree?</h2>
+  <p class="small muted">Every pair of indicators that was found linked by at least one way of looking. Each way asks a slightly different question, so a pair that shows up in only one of them is not an error; a pair that shows up in several is better supported. ▲ moving together, ▼ moving apart, ○ tested but no link found, · not enough data to test, – not included in that way of looking.</p>
+  <p class="small muted">Columns: <b>Within</b> = within countries over time · <b>Economy</b> = within countries, allowing for the economy · <b>Across</b> = across countries · <b>Fixed</b> = holding other indicators fixed · <b>1st→2nd</b> and <b>2nd→1st</b> = whether a change in one tends to come before a change in the other.</p>
   <div class="legend" id="leg1"></div>
   <div class="controls" id="ctl1"></div>
   <div class="grid2">
@@ -27,13 +30,13 @@
     <aside class="panel"><h3>Patterns</h3><div id="patterns" class="bars"></div></aside>
   </div>
 
-  <h2>2 · Presets: what enters and leaves</h2>
-  <p class="small muted">Significant pairs at World under loose, default and strict. A is re-pooled per preset, so a pair can pass under strict but not loose; B is filtered, so strict ⊆ default ⊆ loose holds for its pass sets (spec §11.2).</p>
+  <h2>2 · Does the data rule matter?</h2>
+  <p class="small muted">The data rule sets how much data a pair needs before it is tested: <b>loose</b> accepts thinner data, <b>strict</b> asks for more. This counts the links found under each rule. In “Within countries” each rule is a fresh calculation, so a link can appear under strict but not loose; in “Allowing for the economy” the stricter rules keep a subset of the looser ones.</p>
   <div class="controls" id="ctl2"></div>
   <div id="presets" class="bars"></div>
 
-  <h2>3 · One-factor sensitivities (spec §12)</h2>
-  <p class="small muted">Rows: pairs significant in the main run (World, default). Columns: each sensitivity changes one factor. ■ still significant with the same sign · □ estimated but not (or sign flipped) · blank: not estimated in that variant. Column header: share retained among estimable rows.</p>
+  <h2>3 · Change one choice at a time</h2>
+  <p class="small muted">Rows: links found in the main analysis. Columns: the same analysis redone with one choice changed (for example, leaving out the COVID years). ■ the link is still found, in the same direction · □ tested but no longer found (or the direction flipped) · blank: could not be tested that way. The percentage on top is the share of testable links still found.</p>
   <div class="controls" id="ctl3"></div>
   <div id="grid"></div>
 </main>
@@ -44,18 +47,19 @@
 (function () {
   const { V, h, $, esc, fmt, int } = U;
   U.chrome({ d: true });
-  $("#src").textContent = V.meta.abc_source;
-  $("#cav").append(U.caveat("Agreement across designs strengthens the descriptive case for an association; it does not turn it into a causal claim."));
+  $("#cav").append(U.caveat("When several ways of looking agree, the case that two indicators move together is stronger. It still does not show that one causes the other."));
   const st = U.state({ filter: "all", plens: "A", vlens: "B" });
-  const COLS = ["A", "B within", "B between", "C", "D j→k", "D k→j"];
+  const COLS = ["Within", "Economy", "Across", "Fixed", "1st→2nd", "2nd→1st"];
   const KEY = [0, 1, 3, 4, 5]; // designs that define membership (B between excluded)
+  const VNAME = { "S-CENS": "lowest values as ties", "S-COMP": "targets instead of indicators", "S-GAP": "only short gaps bridged", "S-LOG": "log scale for skewed data", "S-ME": "modelled estimates left out", "S-NDELTA-12": "at least 12 yearly changes", "S-NDELTA-20": "at least 20 yearly changes", "S-NULLINC": "fake pairs from same income group", "S-PERIOD": "earlier years only", "S-QS": "doubtful data included", "S-Y2021": "without 2020–2021 (COVID)", "S-Y2425": "without 2024–2025", "S-YDINC": "allowing for income-group trends", "S-CPI": "inflation on a log scale", "S-GDP": "UN GDP growth series", "S-M2": "wider set of economic controls", "S-SCALE-pooled_sd": "different scaling (pooled)", "S-SCALE-rank_int": "different scaling (ranks)", "S-WEIGHT": "every country weighted equally" };
+  const VN = (n) => VNAME[n] || n;
   const glyph = (v) => v === 1 ? '<span style="color:var(--pos)">▲</span>' : v === -1 ? '<span style="color:var(--neg)">▼</span>' : v === 0 ? '<span class="muted">○</span>' : v === 2 ? '<span class="muted">·</span>' : '<span class="muted">–</span>';
 
   function agree() {
     const c = $("#ctl1"); c.innerHTML = "";
-    c.append(U.seg("Show", [["all", "all pairs"], ["multi", "significant in ≥ 2 designs"], ["conflict", "opposite signs"]], st.filter, (v) => { st.filter = v; agree(); }));
+    c.append(U.seg("Show", [["all", "all pairs"], ["multi", "found in 2 or more ways"], ["conflict", "directions disagree"]], st.filter, (v) => { st.filter = v; agree(); }));
     st.save();
-    $("#leg1").innerHTML = U.legendRob() + `<span class="k">Tier column: the A link's tier at World (default).</span>`;
+    $("#leg1").innerHTML = U.legendRob() + `<span class="k">Last column: strength of evidence for the “within countries” link.</span>`;
     const SA = U.strictSet("A", "WLD"), SB = U.strictSet("B", "WLD"), SO = U.strictOnly();
     const AE = new Map((V.net["A|WLD|default"] || []).map((e) => [Math.min(e[0], e[1]) + "-" + Math.max(e[0], e[1]), e]));
     const keyOf = (r) => Math.min(r[0], r[1]) + "-" + Math.max(r[0], r[1]);
@@ -63,49 +67,49 @@
     const rows = V.agree.filter((r) => !SO || strictPair(r)).map((r) => { const g = r.slice(2); const sig = KEY.map((k) => g[k]).filter((v) => v === 1 || v === -1); return { r, g, nsig: sig.length, conflict: sig.includes(1) && sig.includes(-1) }; });
     const show = rows.filter((x) => st.filter === "all" || (st.filter === "multi" ? x.nsig >= 2 : x.conflict))
       .sort((a, b) => b.nsig - a.nsig || (a.conflict - b.conflict));
-    $("#agree").innerHTML = `<p class="small">${show.length} of ${rows.length} pairs.</p><div style="max-height:620px;overflow:auto;border-top:1px solid var(--rule)"><table class="agree"><thead><tr><th>Series pair</th>${COLS.map((c) => `<th class="g">${c}</th>`).join("")}<th>tier (A)</th></tr></thead><tbody>` +
+    $("#agree").innerHTML = `<p class="small">${show.length} of ${rows.length} pairs.</p><div style="max-height:620px;overflow:auto;border-top:1px solid var(--rule)"><table class="agree"><thead><tr><th>Indicator pair</th>${COLS.map((c) => `<th class="g">${c}</th>`).join("")}<th>evidence</th></tr></thead><tbody>` +
       show.slice(0, 400).map((x) => `<tr><td class="small">${U.gchip(V.nodes[x.r[0]].g)} <span title="${esc(V.nodes[x.r[0]].d)}">${esc(U.nodeLabel(x.r[0]))}</span><br>${U.gchip(V.nodes[x.r[1]].g)} <span title="${esc(V.nodes[x.r[1]].d)}">${esc(U.nodeLabel(x.r[1]))}</span></td>` +
         x.g.map((v) => `<td class="g">${glyph(v)}</td>`).join("") + `<td>${AE.has(keyOf(x.r)) ? U.robChip(U.edgeTier("A", "WLD", AE.get(keyOf(x.r)))) : ""}</td></tr>`).join("") + `</tbody></table></div>`;
     // patterns
     const pat = new Map();
-    rows.forEach((x) => { const k = KEY.map((i) => (x.g[i] === 1 || x.g[i] === -1 ? COLS[i] : null)).filter(Boolean).join(" + ") + (x.conflict ? " (signs differ)" : ""); pat.set(k, (pat.get(k) || 0) + 1); });
+    rows.forEach((x) => { const k = KEY.map((i) => (x.g[i] === 1 || x.g[i] === -1 ? COLS[i] : null)).filter(Boolean).join(" + ") + (x.conflict ? " (directions differ)" : ""); pat.set(k, (pat.get(k) || 0) + 1); });
     const P = [...pat.entries()].sort((a, b) => b[1] - a[1]);
     const mx = P[0] ? P[0][1] : 1;
     $("#patterns").innerHTML = P.map(([k, n]) => `<div class="r" style="grid-template-columns:150px 1fr 34px"><span>${esc(k)}</span><span class="b" style="width:${(100 * n) / mx}%"></span><span class="num">${n}</span></div>`).join("") +
-      `<p class="small muted">Significant in which designs (World, default). C covers only the 23-series block B5; D only KPIs passing the Tier 2 preset, so “–” and “·” cells limit what can agree.</p>`;
+      `<p class="small muted">Which ways of looking found the link. “Holding fixed” covers only a block of 23 indicators and “what comes first” only indicators with long enough yearly series, so many pairs cannot be found by every way.</p>`;
   }
 
   function presets() {
     const c = $("#ctl2"); c.innerHTML = "";
-    c.append(U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.plens, (v) => { st.plens = v; presets(); }));
+    c.append(U.seg("Way of looking", [["A", "within countries"], ["B", "allowing for the economy"]], st.plens, (v) => { st.plens = v; presets(); }));
     st.save();
     const set = (p) => new Set((V.net[`${st.plens}|WLD|${p}`] || []).map((e) => e[0] + "-" + e[1]));
     const L = set("loose"), D = set("default"), S = set("strict");
     const all = new Set([...L, ...D, ...S]);
     const combos = new Map();
     all.forEach((k) => { const key = (L.has(k) ? "L" : "·") + (D.has(k) ? "D" : "·") + (S.has(k) ? "S" : "·"); combos.set(key, (combos.get(key) || 0) + 1); });
-    const name = { LDS: "all three presets", "LD·": "loose and default only", "·DS": "default and strict only", "L··": "loose only", "·D·": "default only", "··S": "strict only", "L·S": "loose and strict, not default" };
+    const name = { LDS: "found under all three rules", "LD·": "loose and standard only", "·DS": "standard and strict only", "L··": "loose only", "·D·": "standard only", "··S": "strict only", "L·S": "loose and strict, not standard" };
     const P = [...combos.entries()].sort((a, b) => b[1] - a[1]), mx = Math.max(...P.map((x) => x[1]));
-    $("#presets").innerHTML = `<p class="small">Significant: loose ${L.size} · default ${D.size} · strict ${S.size} · union ${all.size}.</p>` +
-      P.map(([k, n]) => `<div class="r"><span><span class="mono">${k}</span> ${esc(name[k] || "")}</span><span class="b" style="width:${(100 * n) / mx}%"></span><span class="num">${n}</span></div>`).join("");
+    $("#presets").innerHTML = `<p class="small">Links found: loose ${L.size} · standard ${D.size} · strict ${S.size} · under any rule ${all.size}.</p>` +
+      P.map(([k, n]) => `<div class="r"><span>${esc(name[k] || k)}</span><span class="b" style="width:${(100 * n) / mx}%"></span><span class="num">${n}</span></div>`).join("");
   }
 
   function grid() {
     const c = $("#ctl3"); c.innerHTML = "";
-    c.append(U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.vlens, (v) => { st.vlens = v; grid(); }));
+    c.append(U.seg("Way of looking", [["A", "within countries"], ["B", "allowing for the economy"]], st.vlens, (v) => { st.vlens = v; grid(); }));
     st.save();
     const Vv = V.variants[st.vlens];
-    if (!Vv) { $("#grid").innerHTML = '<p class="empty">No variants.</p>'; return; }
+    if (!Vv) { $("#grid").innerHTML = '<p class="empty">No alternative analyses for this view.</p>'; return; }
     const names = Vv.names, R = Vv.rows.map((r) => ({ a: r[0], b: r[1], s: r[2], same: r[3], est: r[4], share: [...r[3]].filter((x) => x === "1").length / Math.max(1, [...r[4]].filter((x) => x === "1").length) }))
       .sort((x, y) => y.share - x.share);
     const cw = 34, rh = 7, lw = 10, top = 92;
     const Wd = lw + names.length * cw + 20, Hh = top + R.length * rh + 10;
-    const svg = U.s("svg", { viewBox: `0 0 ${Wd} ${Hh}`, style: `max-width:${Wd}px`, role: "img", "aria-label": "Sensitivity survival grid" });
+    const svg = U.s("svg", { viewBox: `0 0 ${Wd} ${Hh}`, style: `max-width:${Wd}px`, role: "img", "aria-label": "Share of links still found when one choice is changed" });
     names.forEach((n, j) => {
       const col = R.map((r) => [r.same[j], r.est[j]]);
       const est = col.filter((x) => x[1] === "1").length, kept = col.filter((x) => x[0] === "1").length;
       const x = lw + j * cw + cw / 2;
-      const t = U.s("text", { x, y: top - 22, transform: `rotate(-45 ${x} ${top - 22})`, class: "lbl2", style: "font-size:10px" }, svg); t.textContent = n + (n === "S-PERIOD" ? "*" : "");
+      const t = U.s("text", { x, y: top - 22, transform: `rotate(-45 ${x} ${top - 22})`, class: "lbl2", style: "font-size:10px" }, svg); t.textContent = VN(n) + (n === "S-PERIOD" ? "*" : ""); U.s("title", {}, t).textContent = n;
       const t2 = U.s("text", { x, y: top - 6, "text-anchor": "middle", style: "font-size:10px;font-weight:600" }, svg); t2.textContent = est ? Math.round((100 * kept) / est) + "%" : "–";
     });
     R.forEach((r, i) => {
@@ -117,14 +121,27 @@
         U.s("rect", { x, y, width: cw - 12, height: rh - 1.5, fill: r.same[j] === "1" ? "var(--ink-2)" : "none", stroke: "var(--ink-3)", "stroke-width": 0.6 }, svg);
       });
       const hit = U.s("rect", { x: 0, y, width: Wd, height: rh, fill: "transparent" }, svg);
-      hit.addEventListener("mousemove", (e) => U.tip(e, `${U.gchip(V.nodes[r.a].g)} ${esc(U.nodeLabel(r.a, 50))}<br>${U.gchip(V.nodes[r.b].g)} ${esc(U.nodeLabel(r.b, 50))}<br>retained in ${Math.round(r.share * 100)}% of estimable variants`));
+      hit.addEventListener("mousemove", (e) => U.tip(e, `${U.gchip(V.nodes[r.a].g)} ${esc(U.nodeLabel(r.a, 50))}<br>${U.gchip(V.nodes[r.b].g)} ${esc(U.nodeLabel(r.b, 50))}<br>still found in ${Math.round(r.share * 100)}% of the alternative analyses that could test it`));
       hit.addEventListener("mouseleave", (e) => U.tip(e));
     });
     const box = $("#grid"); box.innerHTML = "";
-    box.append(h("p", { class: "small" }, `${R.length} main-run pairs × ${names.length} sensitivities. Left strip = sign in the main run.`), svg,
-      h("p", { class: "small muted" }, "* S-PERIOD has one row per window; the mock reads the first window only (Phase B shows both windows side by side). Variant codes are defined in spec §12."));
+    box.append(h("p", { class: "small" }, `${R.length} links × ${names.length} alternative analyses. Left strip: direction in the main analysis (moving together or apart).`), svg,
+      h("p", { class: "small muted" }, "* Earlier years only: the data were split into an earlier and a later period; this column shows the earlier one."));
   }
 
+  // intro example: the pair found by the most ways of looking, with directions agreeing
+  (function () {
+    const best = V.agree.map((r) => { const g = r.slice(2); const sig = KEY.map((k) => g[k]).filter((v) => v === 1 || v === -1); return { r, n: sig.length, ok: sig.length && sig.every((v) => v === sig[0]), s: sig[0] }; })
+      .filter((x) => x.ok).sort((a, b) => b.n - a.n)[0];
+    const LA = V.variants.A, kept = LA ? LA.rows.map((r) => [...r[3]].filter((x) => x === "1").length / Math.max(1, [...r[4]].filter((x) => x === "1").length)) : [];
+    const med = kept.length ? kept.slice().sort((a, b) => a - b)[Math.floor(kept.length / 2)] : null;
+    U.intro("#intro", {
+      q: "A link is more believable if it does not depend on one particular way of doing the analysis. This page re-checks the links three ways: by comparing the four ways of looking at the data, by changing how much data a pair needs, and by redoing the analysis with one choice changed at a time.",
+      ex: best ? `${U.gchip(V.nodes[best.r[0]].g)} <b>${esc(U.nodeLabel(best.r[0]))}</b> and ${U.gchip(V.nodes[best.r[1]].g)} <b>${esc(U.nodeLabel(best.r[1]))}</b> ${best.s > 0 ? "move together" : "move in opposite directions"} in ${best.n} of the ${KEY.length} columns of the first table below (the four ways of looking, with “what comes first” tested in both directions), always in the same direction.` +
+        (med != null ? ` More generally, the typical “within countries” link is still found in ${Math.round(med * 100)}% of the alternative analyses that could test it.` : "") : "",
+      read: ["Section 1: one row per pair of indicators; each column is one way of looking. More filled triangles means more support.", "Section 2: how many links each data rule finds, and how many are shared.", "Section 3: dark squares mean the link survives that change; a column with a low percentage shows a choice the results depend on.", "Line thickness and shade show the strength of evidence: robust, found, or use with care. Colour is never the only cue; triangles point up or down."],
+    });
+  })();
   agree(); presets(); grid();
 })();
 </script>

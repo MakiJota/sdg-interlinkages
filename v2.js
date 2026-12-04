@@ -11,25 +11,30 @@
   U.VIEWS = [
     ["index.html", "Overview"],
     ["method.html", "Method"],
-    ["a_goal_network.html", "a · Goal network"],
-    ["b_kpi_network.html", "b · Indicator network"],
-    ["c_geography.html", "c · Geography"],
-    ["d_time_spillover.html", "d · Time & spillovers"],
-    ["e_robustness.html", "e · Robustness"],
+    ["a_goal_network.html", "Goal network"],
+    ["b_kpi_network.html", "Indicator network"],
+    ["c_geography.html", "Geography"],
+    ["d_time_spillover.html", "Time & spillovers"],
+    ["e_robustness.html", "Robustness"],
     ["country.html", "Country"],
     ["results.html", "Results"],
     ["about.html", "About"],
   ];
 
   U.LENS = {
-    A: { short: "A · within, Δ", long: "Design A: within-country co-movement of yearly changes (per-country Spearman, pooled by random effects), unconditional",
-         wording: "Δi and Δj co-move within countries beyond the world-year mean and beyond the cross-country placebo", units: "ρ" },
-    B: { short: "B · within, Δ | M1", long: "Design B: within-country partial association of yearly changes, two-way FE, conditional on GDP growth and inflation (M1)",
-         wording: "Δi and Δj co-move within countries, given country and year effects and M1, beyond the placebo", units: "partial r" },
-    C: { short: "C · conditional", long: "Design C: regularised conditional network on the fixed block B5 (23 series), stability selection",
-         wording: "i and j co-move given the other block series (valid only within the block)", units: "partial r" },
+    A: { short: "Within countries", long: "Within countries: do year-to-year changes in the two indicators move together?",
+         wording: "When one changes in a country, the other tends to change in the same (or opposite) direction that year, more than chance would give", units: "correlation" },
+    B: { short: "Within countries, allowing for the economy", long: "Within countries, after allowing for economic growth and inflation",
+         wording: "The two move together within countries even after allowing for economic growth and inflation", units: "correlation" },
+    C: { short: "Holding others fixed", long: "Holding other indicators fixed (a group of 23 closely watched indicators)",
+         wording: "The two move together even when the other indicators in the group are held fixed", units: "correlation" },
   };
   U.PRESETS = ["loose", "default", "strict"];
+  // Display names for the data-coverage rules (internal keys unchanged)
+  U.PRESET_LABEL = { loose: "loose", default: "standard", strict: "strict" };
+  U.presetOpts = () => U.PRESETS.map((p) => [p, U.PRESET_LABEL[p]]);
+  U.presetName = (p) => U.PRESET_LABEL[p] || p;
+  U.presetHelp = "How much data a pair of indicators needs before we test it: loose accepts less data, strict asks for more countries and more years.";
 
   // ---------- DOM ----------
   U.$ = (s, r) => (r || document).querySelector(s);
@@ -83,14 +88,14 @@
     const here = location.pathname.split("/").pop() || "index.html";
     const top = U.h("header", { class: "top" },
       U.h("div", { class: "wrap" },
-        U.h("span", { class: "brand" }, "SDG interlinkages · v2 concepts"),
+        U.h("span", { class: "brand" }, "SDG interlinkages"),
         U.h("nav", { class: "views", "aria-label": "Views" },
           U.VIEWS.map(([f, t]) => U.h("a", { href: f, "aria-current": f === here ? "page" : null }, t))),
         U.h("span", { class: "spacer" }),
-        U.h("button", { class: "link", "aria-pressed": String(U.strictOnly()), title: "Show only links that are also significant under the strict preset (A–C) or ladder-robust and unflagged (D)",
+        U.h("button", { class: "link", "aria-pressed": String(U.strictOnly()), title: "Show only the links that also hold under the strictest data rule",
           onclick: () => { const on = !U.strictOnly(); try { localStorage.setItem("v2strict", on ? "1" : "0"); } catch (e) { /* ignore */ }
             const u = new URL(location.href); u.searchParams.set("strict", on ? "1" : "0"); location.href = u.toString(); } },
-          "Strict only: " + (U.strictOnly() ? "on" : "off")),
+          "Most robust links only: " + (U.strictOnly() ? "on" : "off")),
         U.h("button", { class: "link", onclick: U.toggleTheme, "aria-label": "Toggle light or dark theme" }, "Theme")));
     document.body.prepend(top);
     const main = U.$("main");
@@ -100,29 +105,37 @@
       throw new Error("no data");
     }
     const ban = U.h("p", { class: "banner", role: "note" },
-      "Data: UN Global SDG Indicators Database (UN Statistics Division) and World Bank WDI (CC BY 4.0). " +
-      "Statistics are the author's own estimates (analysis run " + V.meta.run_id + "); they are associations, not causal effects.");
+      "Data: UN Global SDG Indicators Database and World Bank World Development Indicators (CC BY 4.0). Links show statistical association, not cause and effect.");
     main.prepend(ban);
-    let iconLine = "";
-    if (IC && IC.credits && IC.credits.length) {
-      const lic = [...new Set(IC.credits.map((c) => c.license).filter(Boolean))].join("; ");
-      const cred = [...new Set(IC.credits.map((c) => c.credit).filter(Boolean))].join("; ");
-      const acc = [...new Set(IC.credits.map((c) => c.accessed).filter(Boolean))].join(", ");
-      const srcs = [...new Set(IC.credits.map((c) => c.source_page).filter(Boolean))].join(", ");
-      iconLine = `SDG icons: ${IC.credits.length} official icons, © ${cred || "United Nations"} (${srcs || "source per file"}; ${lic || "terms per file"}; accessed ${acc || "–"}; see references/sdg_icons/SOURCES.csv). Use confirmed by the UN (2026-12-04); used whole and unaltered; no UN endorsement implied. `;
-    } else {
-      iconLine = `SDG icons: ${IC ? Object.keys(IC.available).length : "?"} of 17 files present in references/sdg_icons/; per-file credits appear here once SOURCES.csv is present (run build_mock_data.py --icons-only). Missing icons fall back to the numbered colour square. No UN endorsement implied. `;
-    }
-    const foot = U.h("div", { class: "foot" }, iconLine,
-      "Goal colours: official SDG palette (" + V.meta.sdg_colour_source + "), used for goal identity only; edge sign uses a separate blue/red pair plus line style. ",
-      "Built " + V.meta.built_utc + " · config " + V.meta.config_hash + " · spec " + V.meta.spec_version + ". ",
-      V.meta.attribution ? "Weights: " + V.meta.attribution : "");
+    // provenance (not shown): run, config and spec are in V.meta; icon credits in data/icons.js
+    const foot = U.h("div", { class: "foot" },
+      "SDG icons and colours © United Nations, used with permission to identify the goals only; no UN endorsement is implied. " +
+      "Blue solid and red dashed lines show the sign of a link. Trade and neighbour weights: CEPII Gravity (Etalab Open Licence 2.0). Maps: Natural Earth.");
     main.append(foot);
     if (!U.$("#tip")) document.body.append(U.h("div", { id: "tip", role: "tooltip" }));
   };
 
+  // ---------- page introduction: question, worked example from the data, how to read ----------
+  U.intro = function (target, o) {
+    const el = typeof target === "string" ? U.$(target) : target;
+    if (!el) return;
+    el.className = "intro";
+    el.innerHTML = `<p class="lead">${o.q}</p>` + (o.ex ? `<div class="example"><b class="h">Example</b>${o.ex}</div>` : "") +
+      (o.read && o.read.length ? `<div class="read"><b class="h">How to read it</b><ul>${o.read.map((r) => `<li>${r}</li>`).join("")}</ul></div>` : "");
+  };
+  // a clear real example for the page intros: strongest cross-goal pair of a set that is not a near-duplicate
+  U.pickExample = function (R, set, sign) {
+    if (!R || !R.t16) return null;
+    const nd = R.near_definitional || {};
+    return R.t16.filter((r) => r.set === set && r.goal_a !== r.goal_b && !nd[[r.node_a, r.node_b].sort().join("|")] && (sign == null || Math.sign(r.estimate) === sign))
+      .sort((a, b) => Math.abs(b.estimate) - Math.abs(a.estimate))[0] || null;
+  };
+  U.rLabel = (R, c) => (R && R.series && R.series[c] ? R.series[c].l : c);
+  U.rGoal = (R, c) => (R && R.series && R.series[c] ? R.series[c].g : 0);
+  // strip process language from long meta statements before showing them
+  U.pubText = (t) => (t || "").replace(/the owner adopted/g, "the author adopted").replace(/\s*\(EDA[^)]*\)/g, "").replace(/^Coverage\.\s*/, "").replace(/^Post-test amendment\.\s*/, "");
   U.caveat = (txt) => U.h("p", { class: "caveat" }, txt ||
-    "Lines show statistical co-movement after the stated controls and placebo calibration. They are associations, not effects: “candidate synergy” and “candidate trade-off” are glosses of the sign only.");
+    "A line means two indicators tend to move together more than chance would give. It does not mean one causes the other. “Synergy” and “trade-off” only describe the direction: moving the same way, or opposite ways.");
 
   // ---------- tooltip ----------
   U.tip = function (ev, html) {
@@ -171,7 +184,7 @@
   U.iconUrl = function (g) {
     g = +g;
     if (!(g >= 1 && g <= 17)) return null;
-    const dir = IC ? IC.dir : "../../references/sdg_icons/";
+    const dir = IC ? IC.dir : "icons/";
     const have = IC ? IC.available[String(g)] : ["svg"];
     if (!have || !have.length) return null;
     const ext = have.includes("svg") ? "svg" : have[0];
@@ -215,25 +228,25 @@
   // ---------- sign encoding: colour + line style (never SDG colours) ----------
   U.signColor = (s) => (s > 0 ? "var(--pos)" : s < 0 ? "var(--neg)" : "var(--na)");
   U.signDash = (s) => (s < 0 ? "5 3" : null);
-  U.signWord = (s) => (s > 0 ? "candidate synergy (+)" : s < 0 ? "candidate trade-off (−)" : "no sign");
+  U.signWord = (s) => (s > 0 ? "possible synergy (+)" : s < 0 ? "possible trade-off (−)" : "no sign");
   U.legendSign = function () {
     const k = (s, t) => {
       const svg = `<svg width="34" height="10" viewBox="0 0 34 10" style="width:34px;height:10px" aria-hidden="true"><line x1="1" y1="5" x2="33" y2="5" stroke="${U.signColor(s)}" stroke-width="1.6" ${s < 0 ? 'stroke-dasharray="5 3"' : ""}/></svg>`;
       return `<span class="k">${svg}${t}</span>`;
     };
-    return k(1, "positive association · candidate synergy") + k(-1, "negative association · candidate trade-off");
+    return k(1, "move together · possible synergy") + k(-1, "move in opposite directions · possible trade-off");
   };
 
   // ---------- flags ----------
   const FLAG_TXT = {
-    flag_few_clusters: ["few clusters (<30 countries)", true], flag_thin: ["thin (5–9 countries)", true],
-    flag_me_dependent: ["depends on modelled/estimated values", true], flag_me_not_estimable: ["M/E check not estimable", false],
-    flag_jump_heavy: ["jump-heavy series", false], flag_review_direction: ["direction under review", false],
-    flag_lmic_weighted: ["LMIC-weighted series", false], flag_placebo_sparse: ["sparse placebo", true],
-    flag_tail_unresolved: ["tail unresolved", true], flag_censored_series: ["censored series", false],
-    flag_guard_affected: ["scaling guard removed cells", false], flag_p2_lead: ["lead ≥ lag (P2)", true],
-    flag_mixed_sign_lags: ["lag 1 and 2 differ in sign", true], flag_partner_selection: ["partner selection gap", true],
-    flag_unsigned: ["unsigned KPI", false],
+    flag_few_clusters: ["fewer than 30 countries", true], flag_thin: ["only 5–9 countries", true],
+    flag_me_dependent: ["relies on modelled estimates", true], flag_me_not_estimable: ["modelled-data check not possible", false],
+    flag_jump_heavy: ["series with sudden jumps", false], flag_review_direction: ["direction of “better” uncertain", false],
+    flag_lmic_weighted: ["mostly lower-income countries", false], flag_placebo_sparse: ["weak chance benchmark", true],
+    flag_tail_unresolved: ["chance benchmark uncertain", true], flag_censored_series: ["values capped at a limit", false],
+    flag_guard_affected: ["a few flat values removed", false], flag_p2_lead: ["also appears in reverse order", true],
+    flag_mixed_sign_lags: ["1- and 2-year signs differ", true], flag_partner_selection: ["partner data incomplete", true],
+    flag_unsigned: ["no clear “better” direction", false],
   };
   U.flags = function (bits, names) {
     const out = [];
@@ -248,7 +261,7 @@
   U.stratumNote = function (model, geo, preset) {
     const r = U.stratum(model, geo, preset);
     if (!r || r.stratum_status === "estimable") return null;
-    return r.label || `not estimable under ${preset}: ${r.n_economies} economies, ${preset} needs ≥ ${r.min_countries} contributing countries`;
+    return `Not enough data here under the ${U.presetName(preset)} rule: ${r.n_economies} economies, at least ${r.min_countries} countries with enough data are needed`;
   };
   U.geoName = (g) => ({ WLD: "World", LIC: "Low income", LMC: "Lower-middle income", UMC: "Upper-middle income", HIC: "High income", "LIC+LMC": "Low + lower-middle income" }[g] || g);
   U.geoOptions = function (lens) {
@@ -290,8 +303,8 @@
   // Encoded by OPACITY (and a thinner line for tier 2). Sign keeps its own colour + dash; SDG colours are never used for either.
   U.ROB = {
     op: [0.95, 0.55, 0.22], wk: [1, 1, 0.75],
-    label: ["robust: also under strict (A–C) or ladder-robust (D)", "significant under the selected preset", "flagged: few countries, modelled values, lead or sparse placebo"],
-    short: ["robust", "significant", "flagged"],
+    label: ["robust: also holds under the strictest data rule", "found under the selected data rule", "use with care: few countries or modelled data"],
+    short: ["robust", "found", "use with care"],
   };
   const WARN_E = ["flag_few_clusters", "flag_thin", "flag_me_dependent", "flag_placebo_sparse", "flag_tail_unresolved"];
   const WARN_D = ["flag_few_clusters", "flag_p2_lead", "flag_me_dependent", "flag_placebo_sparse"];
@@ -325,7 +338,7 @@
   };
   U.legendRob = function () {
     return U.ROB.label.map((t, i) => `<span class="k"><svg width="34" height="10" viewBox="0 0 34 10" style="width:34px;height:10px" aria-hidden="true"><line x1="1" y1="5" x2="33" y2="5" stroke="var(--ink)" stroke-width="${(1.8 * U.ROB.wk[i]).toFixed(2)}" opacity="${U.ROB.op[i]}"/></svg>${t}</span>`).join("") +
-      (U.strictOnly() ? `<span class="k"><b>Strict preset only: on</b></span>` : "");
+      (U.strictOnly() ? `<span class="k"><b>Most robust links only: on</b></span>` : "");
   };
   // goal-pair counts from series edges, honouring the strict-only toggle; per sign: n, mean tier opacity, tier counts
   U.goalPairAcc = function (lens, geo, preset) {
@@ -343,15 +356,16 @@
   U.robChip = (t) => `<span class="flag${t === 2 ? " warn" : ""}" title="${U.esc(U.ROB.label[t])}">${U.ROB.short[t]}</span>`;
 
   // ---------- design D Tier 3 (FD-64 correction): always show the chance expectation next to the count ----------
-  U.T3TAG = '<span class="flag warn" title="Agent 5, FD-64: the registered merged value 0 was a merge artefact">corrected (FD-64); merged value 0 was a merge artefact</span>';
+  U.T3TAG = '<span class="small muted">(An earlier version showed 0 here because of a processing error; corrected December 2026.)</span>';
   U.t3Row = (R, geo, preset) => (R && R.t08b ? R.t08b.find((r) => r.geo_unit === geo && r.preset === preset) : null);
+  // Tier 3 = "what comes first, holding other indicators fixed"; always shown next to what chance alone would give
   U.t3Text = function (R, geo = "WLD", preset = "default", long = true) {
     const r = U.t3Row(R, geo, preset);
-    if (!r) return "Tier 3: corrected counts not available.";
-    const dist = r.selected_cross > r.p95_cross_count_null ? "above the chance range" : "not distinguishable from chance";
-    const a = `Tier 3 (conditional precedence on the 11-series block, ${U.geoName(geo)}, ${preset}): <b>${r.selected_cross}</b> cross-KPI link selected vs <b>${r.expected_cross_like_for_like.toFixed(1)}</b> expected by chance (95th percentile ${r.p95_cross_count_null.toFixed(0)}): ${dist}.`;
+    if (!r) return "";
+    const dist = r.selected_cross > r.p95_cross_count_null ? "more than chance would give" : "no more than chance would give";
+    const a = `When other indicators are held fixed, <b>${r.selected_cross}</b> “comes first” link between different indicators is found in ${U.geoName(geo)}, against about <b>${r.expected_cross_like_for_like.toFixed(1)}</b> expected by chance alone: ${dist}.`;
     if (!long) return a + " " + U.T3TAG;
-    return a + ` The ${r.selected_self} own-lag selections (vs ${r.expected_self_like_for_like.toFixed(1)} expected) are persistence of each KPI, shown with Tier 1 persistence, not “precedes” links. ` + U.T3TAG;
+    return a + ` The ${r.selected_self} links from an indicator to its own later values simply show that indicators change slowly. ` + U.T3TAG;
   };
 
   // ---------- conceptual diagrams (diagrams.py -> method_diagrams.js); same primitives feed the PPTX ----------
@@ -413,32 +427,33 @@
       const desc = (T.desc || "").split(/(?<=\.)\s/)[0];
       let h = `<div class="gp-head">${U.gchip(g, "xl")}<div><div class="small muted">Goal ${g}</div><h2 id="gp-title">${U.esc(T.title || G.name)}</h2><p class="small">${U.esc(desc)}</p></div></div>`;
       h += `<div class="controls"><label class="ctl"><span>Where</span><select id="gp-s">${D.strata.map(([c, n]) => `<option value="${U.esc(c)}"${c === s ? " selected" : ""}>${U.esc(n)}</option>`).join("")}</select></label>` +
-        `<label class="ctl"><span>Series</span><select id="gp-n"><option value="0"${cur.net ? "" : " selected"}>all in our data (${all.length})</option><option value="1"${cur.net ? " selected" : ""}>in a network design (${innet})</option></select></label></div>`;
-      h += `<p class="small">${all.length} series in our data · ${signed} with a defensible direction · ${innet} in at least one network design. ` +
+        `<label class="ctl"><span>Series</span><select id="gp-n"><option value="0"${cur.net ? "" : " selected"}>all in our data (${all.length})</option><option value="1"${cur.net ? " selected" : ""}>used in the network (${innet})</option></select></label></div>`;
+      h += `<p class="small">${all.length} data series in our data · ${signed} where “better” has a clear direction · ${innet} used in the network. ` +
         `Change since ${Rr.base}, ${U.esc(sname)}: <b>${cnt.up}</b> ▲ improving · <b>${cnt.flat}</b> ▶ stalling · <b>${cnt.down}</b> ▼ worsening.</p>`;
       h += `<p class="small">Jump to: <a href="#gp-ind">Indicators</a> · <a href="#gp-net">Network context</a> · <a href="#gp-gap">Data gaps</a></p>`;
       // series
       h += `<h3 id="gp-ind">Indicators and where we are now (${U.esc(sname)})</h3><div class="gp-list">` + list.map(([c, v]) => {
         const P = v.p[s], t = P && P.tr, st = t ? ST[t[0]] : null;
-        const dir = v.dir === 1 ? "higher is better" : v.dir === -1 ? "lower is better" : "no defensible direction";
-        const des = ["A", "B", "C", "D"].map((d) => `<span class="dz${v.des.includes(d) ? " on" : ""}" title="${v.des.includes(d) ? "in" : "not in"} design ${d}">${d}</span>`).join("");
+        const dir = v.dir === 1 ? "higher is better" : v.dir === -1 ? "lower is better" : "no clear “better” direction";
+        const DN = { A: "within countries", B: "within countries, allowing for the economy", C: "holding others fixed", D: "what comes first" };
+        const des = v.des.length ? "used in: " + v.des.map((d) => DN[d]).join(", ") : "not used in the network";
         return `<div class="gp-row"><div><b>${U.esc(v.l)}</b> <span class="mono small muted">${U.esc(c)}</span>${v.i ? ` <span class="small muted">· indicator ${U.esc(v.i)}</span>` : ""}` +
           `<div class="small">${U.esc(v.d)} <span class="muted">[${U.esc(v.u)}]</span></div>` +
-          `<div class="small muted">${dir} · ${P ? `${P.nc} countries, ${P.y[0]}–${P.y[1]}` : "no data here"} · designs ${des}</div></div>` +
+          `<div class="small muted">${dir} · ${P ? `${P.nc} countries, ${P.y[0]}–${P.y[1]}` : "no data here"} · ${des}</div></div>` +
           `<div class="gp-now">${P ? `${spark(P.sp)}<div class="small"><b>${num(P.last[0])}</b> <span class="muted">median ${P.last[1]}, ${P.last[2]} countries</span></div>` : '<div class="small muted">no data here</div>'}` +
-          `<div class="small">${st ? `<span class="st" aria-hidden="true">${st[0]}</span> ${st[1]}${t[0] !== "few" ? ` <span class="muted">(${t[2]} of ${t[1]} countries improved)</span>` : ` <span class="muted">(${t[1]})</span>`}` : v.dir ? '<span class="muted">no change since 2015 computable</span>' : '<span class="muted">no status (unsigned)</span>'}</div>` +
-          (s === "WLD" && v.agg ? `<div class="small muted">UN World aggregate (as published): ${num(v.agg[0])} (${v.agg[1]})</div>` : "") + `</div></div>`;
+          `<div class="small">${st ? `<span class="st" aria-hidden="true">${st[0]}</span> ${st[1]}${t[0] !== "few" ? ` <span class="muted">(${t[2]} of ${t[1]} countries improved)</span>` : ` <span class="muted">(${t[1]})</span>`}` : v.dir ? '<span class="muted">not enough data to compare with 2015</span>' : '<span class="muted">no trend arrow (no clear “better” direction)</span>'}</div>` +
+          (s === "WLD" && v.agg ? `<div class="small muted">UN world figure: ${num(v.agg[0])} (${v.agg[1]})</div>` : "") + `</div></div>`;
       }).join("") + `</div>`;
       // network context
       const N = D.net[g] || { pairs: [], robust: [] };
       const top = (set, k) => N.pairs.filter((r) => r.set === set && r.o !== g && r[k] > 0).sort((x, y) => y[k] - x[k]).slice(0, 4)
         .map((r) => `${U.gchip(r.o)} ${r[k]}`).join(" ") || '<span class="muted">none</span>';
-      h += `<h3 id="gp-net">Network context (World, default)</h3><table class="small"><thead><tr><th>Design</th><th>most candidate synergies with</th><th>most candidate trade-offs with</th></tr></thead><tbody>` +
-        [["A within Delta", "A · within Δ"], ["B within M1", "B · within Δ | M1"]].map(([k, t]) => `<tr><td>${t}</td><td>${top(k, "syn")}</td><td>${top(k, "tr")}</td></tr>`).join("") +
-        `</tbody></table><p class="small muted">Counts of significant series pairs with each partner goal [t16b]. Association, not causation.</p>`;
+      h += `<h3 id="gp-net">Links with other goals (all countries)</h3><table class="small"><thead><tr><th>Within countries</th><th>most possible synergies with</th><th>most possible trade-offs with</th></tr></thead><tbody>` +
+        [["A within Delta", "year-to-year changes"], ["B within M1", "allowing for the economy"]].map(([k, t]) => `<tr><td>${t}</td><td>${top(k, "syn")}</td><td>${top(k, "tr")}</td></tr>`).join("") +
+        `</tbody></table><p class="small muted">Number of indicator pairs linked with each partner goal. Moving together, not cause and effect.</p>`;
       if (N.robust.length) {
         const lab = (c) => (D.series[c] ? D.series[c].l : c);
-        h += `<p class="small"><span class="flag warn">exploratory</span> Robust candidate pairs (strict, kept after removing income; FD-66):</p><ul class="small gp-rob">` +
+        h += `<p class="small">Additional check: the most robust pairs (they hold under the strictest data rule and after allowing for national income):</p><ul class="small gp-rob">` +
           N.robust.slice(0, 8).map(([a, b, c]) => `<li>${c > 0 ? '<span class="sg pos">+</span> synergy' : '<span class="sg neg">−</span> trade-off'}: ${U.gchip((D.series[a] || {}).g)} ${U.esc(lab(a))} · ${U.gchip((D.series[b] || {}).g)} ${U.esc(lab(b))}</li>`).join("") +
           (N.robust.length > 8 ? `<li class="muted">… ${N.robust.length - 8} more</li>` : "") + `</ul>`;
       }
@@ -448,13 +463,14 @@
       if (gp) {
         const a = gp.A || {}, b = gp.B || {};
         h += `<h3 id="gp-gap">Data gaps</h3>` + (a.signed === 0 && b.signed === 0
-          ? `<p class="small"><span class="flag warn">no signed series</span> This goal has no series with a defensible direction here, so it cannot enter the synergy/trade-off networks (A, B) in ${U.esc(sname)}. ${a.unsigned || 0} unsigned series exist.</p>`
-          : `<table class="small"><thead><tr><th></th><th class="num">signed series</th><th class="num">can pass overlap</th><th class="num">pairs passing / possible</th></tr></thead><tbody>` +
-            [["A", a], ["B", b]].map(([k, r]) => `<tr><td>${k}</td><td class="num">${r.signed ?? "–"}</td><td class="num">${r.can_pass ?? "–"}</td><td class="num">${(r.pairs_passing ?? 0).toLocaleString("en")} / ${(r.pairs_possible ?? 0).toLocaleString("en")}</td></tr>`).join("") + `</tbody></table>`);
+          ? `<p class="small"><b>No usable series.</b> None of this goal's series has a clear “better” direction here, so it cannot take part in the synergy and trade-off network in ${U.esc(sname)}. (${a.unsigned || 0} series exist without a clear direction.)</p>`
+          : `<table class="small"><thead><tr><th></th><th class="num">usable series</th><th class="num">with enough data</th><th class="num">pairs testable / possible</th></tr></thead><tbody>` +
+            [["Year-to-year changes", a], ["Allowing for the economy", b]].map(([k, r]) => `<tr><td>${k}</td><td class="num">${r.signed ?? "–"}</td><td class="num">${r.can_pass ?? "–"}</td><td class="num">${(r.pairs_passing ?? 0).toLocaleString("en")} / ${(r.pairs_possible ?? 0).toLocaleString("en")}</td></tr>`).join("") + `</tbody></table>`);
       }
-      h += `<p class="small muted" style="margin-top:14px">How to read: median = per year, median of the published value across the countries of “${U.esc(sname)}” that report that year; a year is shown only if at least ${Rr.share_peak * 100}% of the series' peak number of reporting countries (and ≥ ${Rr.min_n_year}) report it. ` +
-        `Medians over changing country sets are not population-weighted and differ from UN aggregates. Change since ${Rr.base}: per country, value nearest ${Rr.base} (±${Rr.base_win} years) vs its latest value, at least ${Rr.min_gap} years later, direction-aligned; ▲ improving if ≥ ${Rr.up * 100}% of countries improved, ▼ worsening if ≤ ${Rr.down * 100}%, ▶ stalling otherwise; fewer than ${Rr.min_n_trend} countries: no status. ` +
-        `This describes data, not progress against SDG targets or thresholds. Sources: ${U.esc(D.sources.panel)}; goal titles ${U.esc(D.sources.titles)}; gaps ${U.esc(D.sources.gaps)}; network ${U.esc(D.sources.net)}.</p>`;
+      // provenance (not shown): D.sources
+      h += `<p class="small muted" style="margin-top:14px"><b>How to read.</b> The number is the middle value (median) across the countries in “${U.esc(sname)}” that report that year. A year is plotted only when at least ${Rr.share_peak * 100}% of the usual number of countries report it. Medians are not weighted by population, so they can differ from the UN world figure. ` +
+        `The arrow compares each country's value around ${Rr.base} with its latest value (at least ${Rr.min_gap} years later): ▲ improving if at least ${Rr.up * 100}% of countries got better, ▼ worsening if ${Rr.down * 100}% or fewer did, ▶ stalling in between; no arrow with fewer than ${Rr.min_n_trend} countries. ` +
+        `This describes the data; it does not measure progress against the SDG targets.</p>`;
       el.querySelector(".gp-body").innerHTML = h;
       el.querySelectorAll('a[href^="#gp-"]').forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); const t = el.querySelector(a.getAttribute("href")); if (t) { t.setAttribute("tabindex", "-1"); t.scrollIntoView(); t.focus({ preventScroll: true }); } }));
       el.querySelector("#gp-s").onchange = (e) => { cur.s = e.target.value; render(); };

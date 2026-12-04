@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>About</title>
+<title>About · SDG interlinkages</title>
 <link rel="stylesheet" href="v2.css">
 <style>
   .prose { max-width: 820px; }
@@ -23,31 +23,27 @@
 <body>
 <main class="wrap">
   <h1>About</h1>
+  <div id="intro"></div>
   <nav class="toc" aria-label="Sections">
-    <a href="#what">The project</a><a href="#who">Who made it</a><a href="#method">Method in brief</a><a href="#status">Status and labels</a>
-    <a href="#data">Data and licences</a><a href="#version">Version</a><a href="#touch">Get in touch</a>
+    <a href="#what">The project</a><a href="#who">Who made it</a><a href="#method">Method in brief</a><a href="#checked">How this was checked</a>
+    <a href="#data">Data and licences</a><a href="#touch">Get in touch</a>
   </nav>
   <section class="prose">
     <p>Hej hej! This site maps how the indicators of the 17 Sustainable Development Goals move together across countries and over time: where progress on one goal tends to go with progress on another (<i>candidate synergies</i>), and where it tends to go with setbacks (<i>candidate trade-offs</i>).</p>
 
     <h2 id="what">The project</h2>
-    <p>The site shows a nested, multilevel network of statistical associations between SDG indicators. The network is nested in two ways: by the goal hierarchy (goal → target → indicator → series) and by geography (world → income group or SDG region → country), with time windows and lags. Every link is an association: it says that two indicators <i>co-move</i>, or for design D that one <i>precedes</i> the other. No link says that changing one indicator would change another, and nothing here ranks where to act.</p>
-    <p>The analysis was built by one researcher working with a team of AI agents, each responsible for one stage (literature, data, exploratory analysis, network design, estimation, visualization). The researcher approved every consequential choice at fixed gates (see below).</p>
+    <p>The site shows a network of statistical links between SDG indicators. It can be read at different levels: by goal, target or indicator, and for the world, for income groups and regions, or over time. Every link is an association: it says that two indicators <i>move together</i>, or, in the timing analysis, that a change in one <i>tends to come before</i> a change in the other. No link says that changing one indicator would change another, and nothing here ranks where to act.</p>
+    <p>The analysis was built by one researcher working with AI assistants, each handling one stage: reading the literature, collecting the data, exploring it, designing the network, running the analysis and building this site. The researcher reviewed and approved every important choice.</p>
 
     <h2 id="who">Who made it</h2>
     <p>Jonathan Cohen, NODAL (<a href="https://nodalworks.se" target="_blank" rel="noopener">nodalworks.se</a>). A personal project.</p>
 
     <h2 id="method">Method in brief</h2>
-    <p>Indicators come from the UN SDG Global Database and the World Bank, harmonised into a country × year × series panel, with each series given a direction (higher or lower is better) only where that is defensible. Four designs estimate links: A and B look at year-to-year changes within countries (B also conditions on other indicators); C estimates a conditional network within blocks of related series; D looks at ordering in time and at links through trade partners and neighbours. Each statistic is calibrated against a placebo that breaks the pairing between series, and the false discovery rate is controlled within each family of tests. Results are shown under three presets (loose, default, strict), with robustness checks for each. <a href="method.html">The Method tab explains each step with diagrams →</a></p>
+    <p>Indicators come from the UN SDG Global Database and the World Bank, lined up by country and year. Each indicator is marked as “higher is better” or “lower is better” only where that is clear. The links are looked for in four ways: within countries over time; within countries after allowing for the economy; holding other indicators fixed; and what tends to come first. Every link is compared with fake pairs made from unrelated countries, so that links which could easily arise by chance are dropped. Results are shown under three data rules (loose, standard and strict), which set how much data a pair needs. <a href="method.html">The Method page explains each step with diagrams →</a></p>
 
-    <h2 id="status">Status and labels</h2>
-    <div id="gates"></div>
-    <ul>
-      <li><span class="flag warn">exploratory</span> marks analyses added after the registered run (Agent 5, FD-61 to FD-68). Each was declared before it was run, and none changes a registered number. They help interpret the registered results but carry less weight.</li>
-      <li><span class="flag warn">corrected (FD-64)</span> marks a value that was fixed after the merge; the label stays next to it.</li>
-      <li><b>Robust / significant / flagged</b> (line opacity) shows how much a link survives the strict preset or the time-lag ladder, or whether it carries a warning flag (owner decision VZ-1).</li>
-      <li><b>Design D is hypothesis-generating.</b> “Precedes” is timing, not causation, and no partner link is read as transmission through trade.</li>
-    </ul>
+    <h2 id="checked">How this was checked</h2>
+    <p>The plan for the analysis, including its tests and cut-offs, was written down and approved before any links were looked at. Every link was then re-checked by changing one choice at a time, and every number on these pages is read directly from the analysis output rather than typed in. Checks added after the main analysis are shown separately, as “Additional checks”. The timing results are treated as leads to check, not as findings. Where an error was found and fixed, a short note says so next to the value.</p>
+    <p>Lines are drawn in three strengths: <b>robust</b> (the link also holds under the strict data rule), <b>found</b>, and <b>use with care</b> (the link carries a warning, for example because it rests on few countries).</p>
 
     <h2 id="data">Data and licences</h2>
     <table class="lic">
@@ -55,17 +51,16 @@
       <tbody>
         <tr><td>UN SDG Global Database</td><td>SDG indicator series (reporting type G); UN World aggregate; goal titles</td><td>Use confirmed by the UN (2026-12-04). Source: UN Global SDG Indicators Database, UN Statistics Division. Statistics shown are the author's own estimates.</td></tr>
         <tr><td>World Bank WDI</td><td>Context and economic series; income groups (current classification)</td><td>CC BY 4.0</td></tr>
-        <tr><td>CEPII Gravity</td><td>Trade and contiguity weights for design D</td><td>Etalab Open Licence 2.0; attribution to CEPII (Conte, Cotterlaz and Mayer 2022)</td></tr>
+        <tr><td>CEPII Gravity</td><td>Trade partners and neighbours, for the trade-partner analysis</td><td>Etalab Open Licence 2.0; attribution to CEPII (Conte, Cotterlaz and Mayer 2022)</td></tr>
         <tr><td>Natural Earth</td><td>Map boundaries</td><td>Public domain</td></tr>
-        <tr><td>JRC KnowSDGs interlinkages database</td><td>Expert-map comparison (exploratory)</td><td>CC BY 4.0; re-coded for this comparison (changes indicated)</td></tr>
-        <tr><td>IGES SDG Interlinkages Tool V4.0</td><td>Expert-map comparison (exploratory)</td><td>Non-commercial use with credit to IGES</td></tr>
+        <tr><td>JRC KnowSDGs interlinkages database</td><td>Comparison with expert maps (additional check)</td><td>CC BY 4.0; re-coded for this comparison (changes indicated)</td></tr>
+        <tr><td>IGES SDG Interlinkages Tool V4.0</td><td>Comparison with expert maps (additional check)</td><td>Non-commercial use with credit to IGES</td></tr>
         <tr><td>Official SDG icons and colours</td><td>Goal identity only (never sign or status)</td><td>Used whole and unaltered per the UN SDG logo and icon guidelines; no UN endorsement is implied. Use confirmed by the UN (2026-12-04).</td></tr>
       </tbody>
     </table>
-    <p class="small muted">Reference only, not fetched: OECD, Eurostat, SDSN. The goal-profile panel takes its idea from the SDSN SDG Index explorer, but uses none of its data, scores, thresholds or colours. Full source list: <span class="mono">01_data/docs/sources.md</span>.</p>
+    <p class="small muted">Reference only, not fetched: OECD, Eurostat, SDSN. The goal-profile panel takes its idea from the SDSN SDG Index explorer, but uses none of its data, scores, thresholds or colours.</p>
 
-    <h2 id="version">Version</h2>
-    <p id="ver"></p>
+    <p class="small muted" id="ver"></p>
 
     <h2 id="touch">Get in touch</h2>
     <p>Comments, corrections and ideas for collaboration are welcome.</p>
@@ -83,15 +78,19 @@
 <script src="v2.js"></script>
 <script>
 (function () {
-  const { V, $, esc } = U;
+  const { V, $, esc, int } = U;
   U.chrome({ d: true });
   const R = window.RESULTS || {}, B = R.build || {}, M = (V && V.meta) || {};
-  const gates = [["G0", "Orchestration plan", "approved 2026-11-06"], ["G1", "Data sources", "approved 2026-11-06"],
-    ["G2", "Network specification", `approved 2026-11-08 (spec ${esc(M.spec_version || "v1.1")})`], ["G3", "Visualization concept and stack", "approved 2026-12-04 (concept v2, Observable Framework)"],
-    ["G4", "Findings reviewed by the owner", "approved 2026-12-04"]];
-  $("#gates").innerHTML = `<p>The owner approves each stage at a gate before work that depends on it starts (status as recorded in the project's CLAUDE.md):</p><table class="lic"><tbody>` +
-    gates.map(([g, t, s]) => `<tr><td>${g}</td><td>${t}</td><td>${s}</td></tr>`).join("") + `</tbody></table>`;
-  $("#ver").innerHTML = `Concept v2 · git commit <span class="mono">${esc(B.commit || "–")}</span> (${esc(B.commit_date || "–")})${B.dirty ? " plus uncommitted changes in 05_visualization" : ""} · page data built ${esc(B.built || "–")} · analysis run <span class="mono">${esc(R.run_id || M.run_id || "–")}</span> · config ${esc(M.config_hash || "–")} · spec ${esc(M.spec_version || "–")}.`;
+  // provenance (not shown): git commit B.commit, page data built B.built, analysis run R.run_id, config M.config_hash, spec M.spec_version
+  const d = new Date(B.built || B.commit_date || Date.now());
+  $("#ver").textContent = `Analysis version: ${isNaN(d) ? "December 2026" : d.toLocaleString("en-GB", { month: "long", year: "numeric" })}`;
+  $("#ver").dataset.commit = B.commit || ""; $("#ver").dataset.run = R.run_id || M.run_id || "";
+  const A = (R.t01 || []).find((r) => r.preset === "default" && r.model === "A" && r.design === "within_delta");
+  U.intro("#intro", {
+    q: "Who made this site, what it shows, which data it uses and how it was checked. In one sentence: it maps which Sustainable Development Goal indicators tend to move together, using public UN and World Bank data, and is careful to say that moving together is not cause and effect.",
+    ex: A ? `Of the ${int(A.tested)} pairs of indicators followed within countries over time, ${int(A.significant)} were found to move together or apart. The <a href="results.html">Results</a> page explains what that means.` : "",
+    read: ["Start with <a href=\"index.html\">Overview</a> for the story, or <a href=\"results.html\">Results</a> for the main findings.", "The <a href=\"method.html\">Method</a> page explains the approach in plain words.", "Data sources and licences are listed below."],
+  });
 })();
 </script>
 </body>
