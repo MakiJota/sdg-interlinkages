@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goal network</title>
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Goal network, with drill-down to targets and series</h1>
+  <p class="subtitle" id="sub"></p>
+  <div class="controls" id="ctl"></div>
+  <div class="legend" id="leg"></div>
+  <div class="grid2">
+    <div>
+      <svg id="net" viewBox="0 0 700 660" role="group" aria-label="Goal network: 17 SDGs on a circle; lines are counts of significant series pairs"></svg>
+      <details><summary>Table view of every goal pair shown</summary><div id="tbl"></div></details>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/goals.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, s, $, esc, fmt, fmtq, int } = U;
+  U.chrome();
+  const st = U.state({ lens: "A", geo: "WLD", preset: "default", min: "1", goal: "", target: "", sign: "both" });
+  const W = 700, H = 660, CX = 350, CY = 330, R = 238;
+  const SHORT = ["Poverty", "Hunger", "Health", "Education", "Gender", "Water", "Energy", "Work & growth", "Industry", "Inequality",
+    "Cities", "Consumption", "Climate", "Oceans", "Land", "Institutions", "Partnerships"];
+  const pos = (g) => { const a = -Math.PI / 2 + (2 * Math.PI * (g - 1)) / 17; return [CX + R * Math.cos(a), CY + R * Math.sin(a), a]; };
+
+  $("main").insertBefore(U.caveat("Each line counts series pairs whose yearly changes co-move significantly (after FDR) under the selected design. A line is a count of associations, not a flow or an effect. Goal position is fixed and carries no meaning."), $("#ctl"));
+
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    c.append(
+      U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; draw(); controls(); }),
+      U.select("Geography", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
+      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }),
+      U.seg("Show", [["both", "both signs"], ["pos", "synergies"], ["neg", "trade-offs"]], st.sign, (v) => { st.sign = v; draw(); }),
+      U.seg("Min. pairs per line", [["1", "≥1"], ["2", "≥2"], ["3", "≥3"]], st.min, (v) => { st.min = v; draw(); }));
+  }
+
+  // goal-pair counts from the series edges, so that robustness tiers and the strict-only toggle apply (item 8)
+  let ACC = {};
+  function goalAcc() {
+    const acc = {}, so = U.strictOnly() && st.preset !== "strict", S = U.strictSet(st.lens, st.geo);
+    for (const e of V.net[`${st.lens}|${st.geo}|${st.preset}`] || []) {
+      if (so && !S.has(e[0] + "-" + e[1])) continue;
+      const ga = V.nodes[e[0]].g, gb = V.nodes[e[1]].g;
+      if (!(ga >= 1 && gb >= 1)) continue;
+      const k = Math.min(ga, gb) + "-" + Math.max(ga, gb), sg = e[7] > 0 ? 1 : -1, t = U.edgeTier(st.lens, st.geo, e);
+      const c = ((acc[k] = acc[k] || {})[sg] = acc[k][sg] || { n: 0, op: 0, t: [0, 0, 0] });
+      c.n++; c.op += U.ROB.op[t]; c.t[t]++;
+    }
+    return acc;
+  }
+  function rows() {
+    ACC = goalAcc();
+    const g = (a, b, sg) => ((ACC[Math.min(a, b) + "-" + Math.max(a, b)] || {})[sg] || { n: 0 }).n;
+    return (V.goal_agg[`${st.lens}|${st.geo}|${st.preset}`] || [])
+      .map(([a, b, k, m]) => [+a, +b, k, m, g(+a, +b, 1), g(+a, +b, -1)]).filter((r) => r[0] >= 1 && r[1] >= 1);
+  }
+
+  function draw() {
+    st.save();
+    const cnt = V.counts[`${st.lens}|${st.geo}|${st.preset}`] || {};
+    const note = U.stratumNote(st.lens, st.geo, st.preset);
+    $("#sub").innerHTML = `Goal × goal · <b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b> · ` +
+      `${int(cnt.m)} series pairs tested, <b>${int(cnt.disc)}</b> significant (${cnt.mt || "BH"} q ≤ 0.05; ≈${cnt.efd ?? "–"} expected false discoveries) · ` +
+      `${int(cnt.rows - cnt.est)} pairs not estimable under this preset`;
+    $("#leg").innerHTML = U.legendSign() + U.legendRob() +
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="0.8"/></svg>1 pair</span>` +
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="2.8"/></svg>≥ 12 pairs</span>` +
+      `<span class="k">${U.gchip(7)} goal identity: official SDG icon (numbered colour square while an icon file is missing)</span>`;
+    const svg = $("#net"); svg.innerHTML = "";
+    if (note) {
+      U.s("rect", { x: 40, y: 40, width: W - 80, height: H - 80, class: "na-box", rx: 6 }, svg);
+      const t = U.s("text", { x: CX, y: CY, "text-anchor": "middle", class: "lbl2" }, svg); t.textContent = note;
+    }
+    const R0 = rows(), min = +st.min;
+    const gL = U.s("g", { "data-layer": "links" }, svg);
+    const within = {};
+    const links = [];
+    R0.forEach(([a, b, k, m, np, nn]) => {
+      if (a === b) { within[a] = [np, nn, k, m]; return; }
+      [[1, np], [-1, nn]].forEach(([sg, n]) => {
+        if (n < min || (st.sign === "pos" && sg < 0) || (st.sign === "neg" && sg > 0)) return;
+        const [x1, y1] = pos(a), [x2, y2] = pos(b);
+        const p = U.s("path", {
+          d: U.curve(x1, y1, x2, y2, sg > 0 ? 0.16 : -0.16), fill: "none", stroke: U.signColor(sg),
+          "stroke-width": (0.6 + 0.62 * Math.sqrt(n)).toFixed(2), "stroke-dasharray": U.signDash(sg),
+          "stroke-linecap": "round", "data-a": a, "data-b": b,
+        }, gL);
+        const c = (ACC[Math.min(a, b) + "-" + Math.max(a, b)] || {})[sg] || { n: 1, op: 0.55, t: [0, 1, 0] };
+        p.dataset.op = (c.op / c.n).toFixed(2);
+        p.setAttribute("opacity", p.dataset.op);
+        p.addEventListener("mousemove", (e) => U.tip(e, `${U.gchip(a)} ${U.gchip(b)} <b>${n}</b> ${sg > 0 ? "positive" : "negative"} series pairs<br>` +
+          `<span class="muted">${c.t[0]} robust · ${c.t[1]} significant · ${c.t[2]} flagged · ${k} of ${m} possible pairs estimable</span>`));
+        p.addEventListener("mouseleave", (e) => U.tip(e));
+        links.push(p);
+      });
+    });
+    // goal nodes
+    const gN = U.s("g", {}, svg);
+    for (let g = 1; g <= 17; g++) {
+      const [x, y, a] = pos(g), G = U.goal(g);
+      const grp = U.s("g", { class: "goal", "data-g": g, style: "cursor:pointer" }, gN);
+      U.s("circle", { cx: x, cy: y, r: 16, fill: "transparent" }, grp);
+      U.goalGlyph(grp, g, x, y, 28, { selected: +st.goal === g });
+      const lx = x + Math.cos(a) * 32 + (Math.abs(Math.cos(a)) < 0.2 ? 0 : Math.sign(Math.cos(a)) * 4), ly = y + Math.sin(a) * 32;
+      const anchor = Math.abs(Math.cos(a)) < 0.2 ? "middle" : Math.cos(a) > 0 ? "start" : "end";
+      const lt = U.s("text", { x: lx, y: ly + 4 + (Math.abs(Math.cos(a)) < 0.2 ? Math.sign(Math.sin(a)) * 6 : 0), "text-anchor": anchor, class: "lbl2" }, grp);
+      lt.textContent = SHORT[g - 1];
+      const w = within[g];
+      if (w && (w[0] || w[1])) {
+        const wt = U.s("text", { x: lx, y: ly + 17 + (Math.abs(Math.cos(a)) < 0.2 ? Math.sign(Math.sin(a)) * 6 : 0), "text-anchor": anchor, class: "lbl3" }, grp);
+        wt.textContent = `within: ${w[0]}+ ${w[1]}−`;
+      }
+      U.focusable(grp, `SDG ${g} ${G.name}`, () => { st.goal = String(g); st.target = ""; draw(); });
+      grp.addEventListener("mouseenter", () => highlight(g));
+      grp.addEventListener("mouseleave", () => highlight(+st.goal || 0));
+      grp.addEventListener("focus", () => highlight(g));
+    }
+    function highlight(g) {
+      links.forEach((p) => { const on = !g || +p.dataset.a === g || +p.dataset.b === g; p.setAttribute("opacity", on ? p.dataset.op : 0.05); });
+    }
+    highlight(+st.goal || 0);
+    table(R0);
+    panel(R0);
+  }
+
+  function table(R0) {
+    const r = R0.filter((x) => x[4] + x[5] > 0).sort((a, b) => b[4] + b[5] - a[4] - a[5]);
+    $("#tbl").innerHTML = `<table><thead><tr><th>Goal pair</th><th class="num">+ pairs</th><th class="num">− pairs</th><th class="num">estimable / possible</th></tr></thead><tbody>` +
+      r.map(([a, b, k, m, np, nn]) => `<tr><td>${U.gchip(a)} ${U.gchip(b)}</td><td class="num">${np}</td><td class="num">${nn}</td><td class="num">${k} / ${m}</td></tr>`).join("") + "</tbody></table>";
+  }
+
+  function panel(R0) {
+    const p = $("#panel");
+    const g = +st.goal;
+    if (!g) {
+      p.innerHTML = `<h3>How to read</h3><p class="small">Select a goal (click, or Tab then Enter) to drill down: goal → its targets and their partner targets → series.</p>
+      <p class="small">Lines bow one way for positive and the other for negative pairs, so both are visible for the same goal pair. Width grows with the number of significant series pairs. Pairs within a goal are listed under the goal label.</p>
+      <p class="small muted">Rule: R2 counts of significant pairs (spec §9.1), with “k of m” estimable pairs in each tooltip. A goal pair with no line may be untested: check the table.</p>`;
+      return;
+    }
+    const G = U.goal(g);
+    const partners = R0.filter((r) => r[0] !== r[1] && (r[0] === g || r[1] === g)).map((r) => ({ o: r[0] === g ? r[1] : r[0], k: r[2], m: r[3], np: r[4], nn: r[5] }))
+      .sort((a, b) => b.np + b.nn - a.np - a.nn);
+    const crumbs = `<p class="small"><button class="link" id="c0">All goals</button> › ${U.gchip(g)} ${esc(G.name)}${st.target ? ` › target ${esc(st.target)}` : ""}</p>
+      <p class="small"><button class="link" data-gp="${g}">Goal profile: indicators, where we are now, data gaps →</button></p>`;
+    let html = crumbs;
+    if (!st.target) {
+      html += `<h3>Partner goals</h3><table><thead><tr><th>Goal</th><th class="num">+</th><th class="num">−</th><th class="num">est./poss.</th></tr></thead><tbody>` +
+        partners.filter((x) => x.np + x.nn > 0).map((x) => `<tr><td>${U.gchip(x.o)} ${esc(SHORT[x.o - 1])}</td><td class="num">${x.np}</td><td class="num">${x.nn}</td><td class="num">${x.k}/${x.m}</td></tr>`).join("") +
+        `</tbody></table><h3>Targets of SDG ${g} → partner targets</h3><div id="bip"></div>`;
+    } else {
+      html += `<div id="ser"></div>`;
+    }
+    p.innerHTML = html;
+    $("#c0").onclick = () => { st.goal = ""; st.target = ""; draw(); };
+    U.goalProfile.bind(p);
+    if (!st.target) bip(g); else series(st.target);
+  }
+
+  // targets of goal g (left) linked to partner targets (right), World only (target cells are aggregated at World in the mock)
+  function bip(g) {
+    const box = $("#bip");
+    const T = (V.tgt_agg[`${st.lens}|WLD|${st.preset}`] || []).filter((r) => r[4] + r[5] > 0)
+      .filter((r) => r[0].split(".")[0] === String(g) || r[1].split(".")[0] === String(g));
+    if (st.geo !== "WLD") box.append(h("p", { class: "small muted" }, "Target-level cells are shown for World only in this mock (Phase B: every stratum)."));
+    if (!T.length) { box.append(h("p", { class: "empty" }, "No significant target pairs.")); return; }
+    const own = new Set(), oth = new Map();
+    const L = T.map(([a, b, k, m, np, nn]) => { const mine = a.split(".")[0] === String(g) ? a : b; const o = mine === a ? b : a; own.add(mine); oth.set(o, +o.split(".")[0]); return [mine, o, np, nn, k, m]; });
+    const ownL = [...own].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const othL = [...oth.keys()].sort((a, b) => oth.get(a) - oth.get(b) || a.localeCompare(b, undefined, { numeric: true }));
+    const rowH = 18, Hh = Math.max(ownL.length, othL.length) * rowH + 20, Ww = 360;
+    const sv = U.s("svg", { viewBox: `0 0 ${Ww} ${Hh}`, width: Ww, role: "group", "aria-label": "Targets to partner targets" }, box);
+    const yo = (t) => 14 + ownL.indexOf(t) * (Hh - 20) / Math.max(1, ownL.length - 1 || 1);
+    const yt = (t) => 14 + othL.indexOf(t) * rowH;
+    const xl = 70, xr = 270;
+    L.forEach(([a, o, np, nn]) => [[1, np], [-1, nn]].forEach(([sg, n]) => {
+      if (!n) return;
+      const y1 = ownL.length === 1 ? Hh / 2 : yo(a), y2 = yt(o);
+      U.s("path", { d: `M${xl},${y1} C${(xl + xr) / 2},${y1} ${(xl + xr) / 2},${y2} ${xr},${y2}`, fill: "none", stroke: U.signColor(sg), "stroke-dasharray": U.signDash(sg), "stroke-width": 0.7 + 0.5 * Math.sqrt(n), opacity: 0.75 }, sv);
+    }));
+    ownL.forEach((t) => {
+      const y = ownL.length === 1 ? Hh / 2 : yo(t);
+      const grp = U.s("g", { style: "cursor:pointer" }, sv);
+      U.s("rect", { x: xl - 4, y: y - 4, width: 8, height: 8, rx: 1.5, fill: U.goal(g).col }, grp);
+      const tx = U.s("text", { x: xl - 10, y: y + 4, "text-anchor": "end", style: "text-decoration:underline" }, grp); tx.textContent = t;
+      U.focusable(grp, `Target ${t}: show series`, () => { st.target = t; draw(); });
+    });
+    othL.forEach((t) => {
+      const y = yt(t);
+      U.s("rect", { x: xr - 4, y: y - 4, width: 8, height: 8, rx: 1.5, fill: U.goal(oth.get(t)).col }, sv);
+      const tx = U.s("text", { x: xr + 10, y: y + 4 }, sv); tx.textContent = t;
+    });
+    box.append(h("p", { class: "small muted" }, "Select a target on the left to list its series and their significant partners."));
+  }
+
+  function series(t) {
+    const box = $("#ser");
+    const mine = V.nodes.map((n, i) => [n, i]).filter(([n]) => n.t === t).map(([, i]) => i);
+    const E = (V.net[`${st.lens}|${st.geo}|${st.preset}`] || []).filter((e) => mine.includes(e[0]) || mine.includes(e[1]));
+    let html = `<h3>Series in target ${esc(t)} (${mine.length})</h3>`;
+    mine.forEach((i) => {
+      const es = E.filter((e) => e[0] === i || e[1] === i).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+      html += `<p class="small" style="margin-top:10px"><b>${esc(U.nodeLabel(i))}</b><br>${U.nodeMeta(i)}</p>`;
+      if (!es.length) { html += `<p class="empty">No significant partner under this selection.</p>`; return; }
+      html += `<table><tbody>` + es.map((e) => {
+        const o = e[0] === i ? e[1] : e[0];
+        return `<tr><td>${U.gchip(V.nodes[o].g)} <span title="${esc(U.nodeTitle(o))}">${esc(U.nodeLabel(o))}</span></td>
+          <td>${U.forestSvg(e[2], e[3], e[4], { w: 90 })}</td><td class="num">${fmt(e[2])}</td><td class="num" title="contributing countries">n=${e[5]}</td></tr>`;
+      }).join("") + `</tbody></table>`;
+    });
+    html += `<p class="small muted">Dot = pooled estimate, bar = 95% CI, n = contributing countries. Full partner detail and flags: view b.</p>`;
+    box.innerHTML = html;
+  }
+
+  controls();
+  draw();
+})();
+</script>
+</body>
+</html>

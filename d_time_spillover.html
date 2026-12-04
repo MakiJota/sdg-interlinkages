@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time and spillovers</title>
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Time: lagged “precedes” links and cross-country spillovers (design D)</h1>
+  <p class="subtitle" id="sub"></p>
+  <p class="small muted">Source: the final merged run tables; q-values and significance are the pipeline's own (BH, BY under strict, with the §6.4 tail step).</p>
+  <details><summary>Mandatory disclosure for every D output (spec §1.3)</summary><p class="small" id="disc"></p></details>
+  <div class="controls" id="ctl"></div>
+  <div class="legend" id="leg"></div>
+
+  <h2>1 · Unrolled lag view (Tier 2, marginal precedence)</h2>
+  <p class="small muted">Each KPI appears at three times. An arrow from j at t−1 or t−2 to k at t means Δj at that lag precedes Δk, given k's own past, year effects and lagged macro growth. Line weight = |component| (a1 or a2). Grey arrows are k's own persistence (Tier 1, φ1 and φ2). Timing justifies the direction; it does not establish an effect.</p>
+  <div class="grid2">
+    <svg id="unroll" role="group" aria-label="Unrolled lag network"></svg>
+    <aside class="panel" id="p1" aria-live="polite"></aside>
+  </div>
+
+  <h2>2 · Own spillover: home Δk and partners' lagged Δk (Tier 1)</h2>
+  <p class="small muted">β = β1 + β2 on the trade-weighted partner average (CEPII Gravity, 1995–1999 shares, row-standardised), beyond the stratum × year effects and the permuted-W placebo. Showing KPIs significant in this stratum, plus the ten largest |z| otherwise.</p>
+  <div id="t1"></div>
+
+  <h2>3 · Who are a country's partners? (the W behind “partners' lagged Δ”)</h2>
+  <div class="controls" id="ctl3"></div>
+  <div class="grid2">
+    <svg id="radial" viewBox="0 0 680 420" style="max-width:680px" role="img" aria-label="Top trade partners of the selected country"></svg>
+    <aside class="panel" id="p3"></aside>
+  </div>
+
+  <h2>4 · Registered cross-KPI spillover pairs (Tier 4)</h2>
+  <p class="small muted">The 20 pre-registered pairs (frozen register, P-10). The mechanism in each register entry is a hypothesis, not a finding.</p>
+  <div id="t4"></div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/results.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, $, esc, fmt, fmtq, int } = U;
+  U.chrome({ d: true });
+  const D = V.D;
+  const st = U.state({ geo: "WLD", preset: "default", k: "", iso: "BRA", kpi: "" });
+  $("#disc").textContent = V.meta.amendments_disclosure || "";
+  $("main").insertBefore(U.caveat("“Precedes” is a statement about timing in the data. It is not causation, influence or a spillover effect (spec §14.2)."), $("#ctl"));
+  const DF = V.meta.d_flags;
+  const T2GEO = ["WLD", "HIC", "UMC", "LIC+LMC"];
+  const T1GEO = [...new Set(Object.keys(D.t1).map((k) => k.split("|")[0]))];
+
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    c.append(U.seg("Stratum", T2GEO.map((g) => [g, U.geoName(g)]), st.geo, (v) => { st.geo = v; st.k = ""; draw(); }),
+      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }));
+  }
+
+  function draw() {
+    st.save();
+    const SO = U.strictOnly() && st.preset !== "strict", DS = U.dStrictSet(st.geo);
+    const T = (D.t2[`${st.geo}|${st.preset}`] || []).filter((r) => !SO || DS.has(r[0] + "-" + r[1]));
+    const tested = D.t2_tested[`${st.geo}|${st.preset}`];
+    $("#sub").innerHTML = `KPI × country × year template, estimated per stratum · <b>${esc(U.geoName(st.geo))}</b> · preset <b>${st.preset}</b> · lags 1 + 2 · headline rung · ` +
+      `Tier 2: <b>${T.length}</b> ordered pairs pass of ${int(tested)} estimated (≈${(0.05 * T.length).toFixed(1)} expected false discoveries at q 0.05) <br>${U.t3Text(window.RESULTS, st.geo, st.preset)}`;
+    $("#leg").innerHTML = U.legendSign() + U.legendRob() + `<span class="k"><svg width="34" height="10" viewBox="0 0 34 10" style="width:34px;height:10px"><line x1="1" y1="5" x2="33" y2="5" stroke="var(--ink-3)" stroke-width="1"/></svg>own persistence (φ)</span>`;
+    unroll(T);
+    tier1();
+    radial();
+    tier4();
+  }
+
+  function unroll(T) {
+    const svg = $("#unroll"); svg.innerHTML = "";
+    U.arrowDefs(svg);
+    const kpis = [...new Set(T.flatMap((r) => [r[0], r[1]]))].sort((a, b) => (V.nodes[a].g || 99) - (V.nodes[b].g || 99) || V.nodes[a].c.localeCompare(V.nodes[b].c));
+    const rowH = 22, top = 34, Hh = Math.max(120, top + kpis.length * rowH + 10), Wd = 1000;
+    svg.setAttribute("viewBox", `0 0 ${Wd} ${Hh}`);
+    if (!kpis.length) { const t = U.s("text", { x: 20, y: 40, class: "lbl2" }, svg); t.textContent = "No ordered pair passes in this stratum under this preset."; $("#p1").innerHTML = ""; return; }
+    const X = { 2: 280, 1: 500, 0: 720 };
+    const Y = (i) => top + kpis.indexOf(i) * rowH;
+    [["t − 2", 2], ["t − 1", 1], ["t", 0]].forEach(([t, l]) => { const e = U.s("text", { x: X[l], y: 16, "text-anchor": "middle", style: "font-weight:600" }, svg); e.textContent = t; });
+    [2, 1, 0].forEach((l) => U.s("line", { x1: X[l], y1: 24, x2: X[l], y2: Hh - 4, stroke: "var(--rule)" }, svg));
+    const sel = st.k === "" ? null : +st.k;
+    const t1 = D.t1[`${st.geo}|${st.preset}`] || {};
+    const g = U.s("g", {}, svg);
+    // persistence arcs for selected k
+    if (sel != null && t1[sel] && t1[sel].phi) {
+      U.s("path", { d: U.curve(X[1] + 5, Y(sel), X[0] - 8, Y(sel), -0.0), stroke: "var(--ink-3)", fill: "none", "stroke-width": 1, "marker-end": "url(#arr-ink)" }, g);
+    }
+    T.forEach((r) => {
+      const [j, k, b, a1, a2] = r;
+      const on = sel == null || k === sel || j === sel;
+      [[1, a1], [2, a2]].forEach(([lag, a]) => {
+        if (a == null || Math.abs(a) < 1e-6) return;
+        const sg = a > 0 ? 1 : -1;
+        const p = U.s("path", { d: U.curve(X[lag] + 5, Y(j), X[0] - 8, Y(k), lag === 2 ? 0.05 : 0.08), fill: "none", stroke: U.signColor(sg), "stroke-dasharray": U.signDash(sg),
+          "stroke-width": ((0.6 + 6 * Math.min(0.4, Math.abs(a))) * U.ROB.wk[U.dTier(r)]).toFixed(2), opacity: on ? U.ROB.op[U.dTier(r)] : 0.05, "marker-end": `url(#arr-${sg > 0 ? "pos" : "neg"})` }, g);
+        p.addEventListener("mousemove", (e) => U.tip(e, `Δ <b>${esc(U.nodeLabel(j))}</b> at t−${lag} precedes Δ <b>${esc(U.nodeLabel(k))}</b> at t<br>a${lag} = ${fmt(a)} · total b = ${fmt(b)} [${fmt(r[5])}, ${fmt(r[6])}] · q ${fmtq(r[8])} · n=${r[9]}`));
+        p.addEventListener("mouseleave", (e) => U.tip(e));
+      });
+    });
+    kpis.forEach((i) => {
+      const n = V.nodes[i];
+      [2, 1, 0].forEach((l) => {
+        const grp = U.s("g", { style: "cursor:pointer" }, svg);
+        U.s("rect", { x: X[l] - 5, y: Y(i) - 5, width: 10, height: 10, rx: 2, fill: U.goal(n.g).col || "var(--ink-3)", stroke: i === sel ? "var(--hl)" : "none", "stroke-width": 1.5 }, grp);
+        if (l === 2 || l === 0) {
+          const t = U.s("text", { x: l === 2 ? X[2] - 12 : X[0] + 12, y: Y(i) + 4, "text-anchor": l === 2 ? "end" : "start", class: i === sel ? "" : "lbl2", style: i === sel ? "font-weight:600" : null }, grp);
+          t.textContent = U.nodeLabel(i);
+          const tt = U.s("title", {}, t); tt.textContent = U.nodeTitle(i);
+        }
+        if (l === 0) U.focusable(grp, `${U.nodeLabel(i)} at t: show what precedes it`, () => { st.k = i === sel ? "" : String(i); draw(); });
+      });
+    });
+    // panel
+    const p = $("#p1");
+    if (sel == null) { p.innerHTML = `<h3>Select a KPI at t</h3><p class="small">Click a square in the right-hand column (or Tab to it and press Enter) to see which KPIs' past changes precede it, with the lag 1 and lag 2 components and their uncertainty.</p>`; return; }
+    const inc = T.filter((r) => r[1] === sel), out = T.filter((r) => r[0] === sel);
+    const phi = t1[sel] && t1[sel].phi;
+    const row = (r, o) => `<div style="padding:6px 0;border-bottom:1px solid var(--rule)"><div class="small">${U.gchip(V.nodes[o].g)} ${esc(U.nodeLabel(o, 50))}</div>
+      <div>${U.forestSvg(r[2], r[5], r[6], { w: 150, min: -0.6, max: 0.6 })} <span class="small">b ${fmt(r[2])} [${fmt(r[5])}, ${fmt(r[6])}]</span></div>
+      <div class="small muted">a1 (t−1) ${fmt(r[3])} · a2 (t−2) ${fmt(r[4])} · z ${fmt(r[7], 1)} · q ${fmtq(r[8])} · n=${r[9]}</div><div>${U.robChip(U.dTier(r))} ${U.flags(r[10], DF)}</div></div>`;
+    p.innerHTML = `<p>${U.gchip(V.nodes[sel].g)} <b>${esc(U.nodeLabel(sel))}</b></p><p>${U.nodeMeta(sel)}</p>
+      <p class="small">Own persistence φ = ${phi ? fmt(phi[0]) + (phi[1] != null ? ` [${fmt(phi[1])}, ${fmt(phi[2])}]` : "") : "–"}</p>
+      <h3>Preceded by (${inc.length})</h3>${inc.map((r) => row(r, r[0])).join("") || '<p class="empty">none</p>'}
+      <h3>Precedes (${out.length})</h3>${out.map((r) => row(r, r[1])).join("") || '<p class="empty">none</p>'}
+      <p class="small muted">Axis −0.6…+0.6 within-country SD units. Wording: “Δj at t−1 and t−2 precedes Δk at t, given k's own past, year effects and lagged macro growth.”</p>`;
+  }
+
+  function tier1() {
+    const T = D.t1[`${st.geo}|${st.preset}`] || {};
+    const rows = Object.entries(T).filter(([, v]) => v.beta && v.beta[0] != null).map(([i, v]) => [+i, v]);
+    const sig = rows.filter(([, v]) => v.beta[5]);
+    const rest = rows.filter(([, v]) => !v.beta[5] && v.beta[3] != null).sort((a, b) => Math.abs(b[1].beta[3]) - Math.abs(a[1].beta[3])).slice(0, 10);
+    const show = [...sig.sort((a, b) => b[1].beta[0] - a[1].beta[0]), ...rest];
+    const strataCells = (i) => T1GEO.map((g) => { const v = (D.t1[`${g}|${st.preset}`] || {})[i]; const b = v && v.beta;
+      return b ? `<span title="${esc(U.geoName(g))}: β ${fmt(b[0])}, q ${fmtq(b[4])}" style="color:${b[5] ? U.signColor(b[0]) : "var(--ink-3)"}">${b[5] ? (b[0] > 0 ? "▲" : "▼") : "○"}</span>` : `<span class="muted" title="${esc(U.geoName(g))}: not estimated">·</span>`; }).join("");
+    $("#t1").innerHTML = `<p class="small">${sig.length} of ${rows.length} estimated KPIs pass in ${esc(U.geoName(st.geo))} (${st.preset}).</p>
+      <table><thead><tr><th>KPI</th><th>β and 95% CI (−0.6 … +0.6)</th><th class="num">β</th><th class="num">β1 · β2</th><th class="num">q</th><th class="num">n</th><th class="num">partner share obs.</th><th title="${esc(T1GEO.map(U.geoName).join(" · "))}">strata ${esc(T1GEO.length)}</th><th>flags</th></tr></thead><tbody>` +
+      show.map(([i, v]) => { const b = v.beta; return `<tr><td>${U.gchip(V.nodes[i].g)} <span title="${esc(U.nodeTitle(i))}">${esc(U.nodeLabel(i))}</span></td>
+        <td>${U.forestSvg(b[0], b[1], b[2], { w: 170, min: -0.6, max: 0.6, sig: b[5] })}</td><td class="num">${fmt(b[0])}</td><td class="num small">${fmt(b[8])} · ${fmt(b[9])}</td>
+        <td class="num">${fmtq(b[4])}</td><td class="num">${b[6]}</td><td class="num">${b[10] != null ? Math.round(b[10] * 100) + "%" : "–"}</td><td style="letter-spacing:2px">${strataCells(i)}</td><td>${U.flags(b[7], DF)}</td></tr>`; }).join("") +
+      `</tbody></table><p class="small muted">Strata column, in order: ${esc(T1GEO.map(U.geoName).join(" · "))}. ▲▼ significant, ○ estimated not significant, · not estimated. Wording: “Δk at home co-moves with partners' lagged Δk, beyond [rung] and the permuted-W placebo.” Never “spillover effect”.</p>`;
+  }
+
+  function radial() {
+    const c = $("#ctl3"); c.innerHTML = "";
+    const isos = Object.keys(V.wtop).filter((k) => V.countries[k]).sort((a, b) => V.countries[a][0].localeCompare(V.countries[b][0]));
+    c.append(U.select("Country", isos.map((k) => [k, V.countries[k][0]]), st.iso, (v) => { st.iso = v; st.save(); radial(); }));
+    const svg = $("#radial"); svg.innerHTML = "";
+    const P = V.wtop[st.iso] || [], cx = 340, cy = 210, R = 140;
+    U.s("circle", { cx, cy, r: 5, fill: "var(--ink)" }, svg);
+    const t0 = U.s("text", { x: cx, y: cy - 12, "text-anchor": "middle", style: "font-weight:600" }, svg); t0.textContent = (V.countries[st.iso] || [st.iso])[0];
+    P.forEach(([iso, w, lt], k) => {
+      const a = -Math.PI / 2 + (2 * Math.PI * k) / P.length, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+      U.s("line", { x1: cx, y1: cy, x2: x, y2: y, stroke: "var(--ink-2)", "stroke-width": (0.5 + 10 * w).toFixed(2), opacity: 0.7 }, svg);
+      U.s("circle", { cx: x, cy: y, r: 3.5, fill: "var(--surface)", stroke: "var(--ink-2)" }, svg);
+      const t = U.s("text", { x: x + (Math.cos(a) >= 0 ? 8 : -8), y: y + 4, "text-anchor": Math.cos(a) >= 0 ? "start" : "end" }, svg);
+      t.textContent = `${(V.countries[iso] || [iso])[0]} · ${(w * 100).toFixed(0)}%${lt !== "trade" ? " (" + lt + ")" : ""}`;
+    });
+    const cty = V.countries[st.iso] || [];
+    const sum = P.reduce((s, x) => s + x[1], 0);
+    $("#p3").innerHTML = `<dl class="kv"><dt>Region</dt><dd>${esc(cty[1] || "–")}</dd><dt>Subregion</dt><dd>${esc(cty[2] || "–")}</dd><dt>Income group</dt><dd>${esc(cty[3] || "–")}</dd>
+      <dt>Top-8 share of W</dt><dd>${(sum * 100).toFixed(0)}%</dd></dl>
+      <p class="small">Line weight = row-standardised trade weight w<sub>cd</sub> (mean bilateral trade 1995–1999). For each KPI, “partners' lagged Δ” is the w-weighted average of these partners' standardised Δ at t−1 and t−2, defined only when the observed partners carry ≥ θ of the weight (θ = 0.3 / 0.5 / 0.7 by preset). No partner value is filled.</p>
+      <p class="small muted">β is estimated per stratum, not per country. This view explains the weights; it does not show a country-specific estimate. Source: CEPII Gravity (Etalab 2.0).</p>`;
+  }
+
+  function tier4() {
+    const R = D.t4.filter((r) => r[3] === st.preset);
+    $("#t4").innerHTML = R.length ? `<table><thead><tr><th>j (partners, lagged)</th><th>k (home)</th><th>W</th><th>s and 95% CI (−0.6 … +0.6)</th><th class="num">s</th><th class="num">s1 · s2</th><th class="num">q</th><th class="num">n</th><th>flags</th></tr></thead><tbody>` +
+      R.sort((a, b) => (b[9] - a[9]) || Math.abs(b[7] || 0) - Math.abs(a[7] || 0)).map((r) => `<tr><td>${U.gchip(V.nodes[r[0]].g)} <span title="${esc(V.nodes[r[0]].d)}">${esc(U.nodeLabel(r[0]))}</span></td>
+        <td>${U.gchip(V.nodes[r[1]].g)} <span title="${esc(V.nodes[r[1]].d)}">${esc(U.nodeLabel(r[1]))}</span></td><td class="small">${r[2] === "trade_fixed" ? "trade" : "contiguity"}</td>
+        <td>${U.forestSvg(r[4], r[5], r[6], { w: 160, min: -0.6, max: 0.6, sig: r[9] })}</td><td class="num">${fmt(r[4])}</td><td class="num small">${fmt(r[12])} · ${fmt(r[13])}</td>
+        <td class="num">${fmtq(r[8])}</td><td class="num">${r[10]}</td><td>${U.flags(r[11], DF)}</td></tr>`).join("") + `</tbody></table>
+        <p class="small muted">Wording: “Δk at home co-moves with partners' lagged Δj, beyond home Δj, [rung] and the permuted-W placebo.” q is within the Tier 4 family of this preset.</p>` : `<p class="empty">No Tier 4 rows.</p>`;
+  }
+
+  controls();
+  draw();
+})();
+</script>
+</body>
+</html>

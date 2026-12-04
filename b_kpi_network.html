@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indicator network</title>
+<link rel="stylesheet" href="v2.css">
+</head>
+<body>
+<main class="wrap">
+  <h1>Indicator (KPI) network</h1>
+  <p class="subtitle" id="sub"></p>
+  <div class="controls" id="ctl"></div>
+  <div class="legend" id="leg"></div>
+  <div class="grid2">
+    <div>
+      <svg id="net" viewBox="0 0 1000 1000" role="group" aria-label="Series network; nodes are series grouped around their goal; lines are significant associations"></svg>
+      <p class="small muted">Layout: fixed and deterministic. The ring orders series goal → target → indicator; the cluster view groups them around their goal. A series never moves when you switch design, place or preset. Distance on the page carries no statistical meaning. Hollow grey dots are series in the node set with no significant edge under this selection.</p>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/results.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, s, $, esc, fmt, fmtq, int } = U;
+  U.chrome();
+  const st = U.state({ lens: "A", geo: "WLD", preset: "default", node: "", sign: "both", layout: "ring", net: "reg" });
+  const SZ = 1000, C0 = SZ / 2;
+  const L = V.layout;
+  const NODESET = Object.keys(L).filter((k) => k[0] !== "_").map(Number);
+  const cmpT = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+  const ORDER = NODESET.slice().sort((a, b) => {
+    const A = V.nodes[a], B = V.nodes[b], ga = A.g || 99, gb = B.g || 99;
+    return ga - gb || cmpT(A.t, B.t) || cmpT(A.i, B.i) || cmpT(A.c, B.c);
+  });
+  // ring: goal -> target -> indicator order around a circle, a gap between goals
+  function ringLayout() {
+    const pos = new Map(), goals = new Map(), R = 300, GAP = 2.5;
+    let slots = 0, prev = null;
+    ORDER.forEach((i) => { const g = V.nodes[i].g || 99; if (prev !== null && g !== prev) slots += GAP; slots += 1; prev = g; });
+    let k = 0; prev = null;
+    ORDER.forEach((i) => {
+      const g = V.nodes[i].g || 99;
+      if (prev !== null && g !== prev) k += GAP;
+      const a = -Math.PI / 2 + (2 * Math.PI * (k + 0.5)) / slots;
+      pos.set(i, [C0 + R * Math.cos(a), C0 + R * Math.sin(a), a]);
+      if (!goals.has(g)) goals.set(g, []);
+      goals.get(g).push(a);
+      k += 1; prev = g;
+    });
+    return { pos, goals, R, bundle: 0.3 };
+  }
+  // clusters: goal anchors on a circle, series in a phyllotaxis disc around their anchor
+  function clusterLayout() {
+    const pos = new Map(), goals = new Map(), R = 285, by = new Map();
+    ORDER.forEach((i) => { const g = V.nodes[i].g || 0; if (!by.has(g)) by.set(g, []); by.get(g).push(i); });
+    for (const [g, list] of by) {
+      const a = -Math.PI / 2 + (2 * Math.PI * ((g - 1 + 18) % 18)) / 18;
+      const ax = C0 + R * Math.cos(a), ay = C0 + R * Math.sin(a);
+      list.forEach((i, k) => { const rr = 8.5 * Math.sqrt(k + 0.5), th = k * 2.39996; pos.set(i, [ax + rr * Math.cos(th), ay + rr * Math.sin(th), a]); });
+      goals.set(g || 99, [a]);
+    }
+    return { pos, goals, R: R + 70, bundle: null };
+  }
+  const WARN_MASK = V.meta.edge_flags.reduce((m, f, k) => ["flag_few_clusters", "flag_thin", "flag_me_dependent", "flag_placebo_sparse", "flag_tail_unresolved"].includes(f) ? m | (1 << k) : m, 0);
+  const AGREE = new Map(V.agree.map((r) => [Math.min(r[0], r[1]) + "-" + Math.max(r[0], r[1]), r]));
+  $("main").insertBefore(U.caveat(), $("#ctl"));
+
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    const lensOpts = [["A", "A · within Δ"], ["B", "B · within Δ | M1"], ["C", "C · conditional (block B5)"]];
+    c.append(
+      U.seg("Design", lensOpts, st.lens, (v) => { st.lens = v; if (!V.geo[v].some((g) => g[1] === st.geo)) st.geo = "WLD"; controls(); draw(); }),
+      U.select("Geography", U.geoOptions(st.lens), st.geo, (v) => { st.geo = v; draw(); }),
+      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }),
+      U.seg("Show", [["both", "both"], ["pos", "synergies"], ["neg", "trade-offs"]], st.sign, (v) => { st.sign = v; draw(); }),
+      U.seg("Layout", [["ring", "ring (goal → target)"], ["cluster", "goal clusters"]], st.layout, (v) => { st.layout = v; draw(); }));
+    if (st.lens === "B" && INC) c.append(U.seg("Network", [["reg", "registered"], ["inc", "income-residual (exploratory)"]], st.net, (v) => { st.net = v; draw(); }));
+    const optText = (i) => `${U.nodeLabel(i, 60)} · ${V.nodes[i].c}`;
+    const dl = h("datalist", { id: "nodes" }, ORDER.map((i) => h("option", { value: optText(i) })));
+    const inp = h("input", { type: "search", list: "nodes", placeholder: "type a name, e.g. internet", "aria-label": "Find a series",
+      onchange: (e) => { const v = e.target.value.trim(); const code = v.split(" · ").pop().trim(); let i = V.nodes.findIndex((n) => n.c === code); if (i < 0) i = ORDER.find((k) => U.nodeLabel(k, 60).toLowerCase() === v.toLowerCase()) ?? -1; if (i >= 0) { st.node = String(i); draw(); } } });
+    c.append(h("label", { class: "ctl" }, h("span", {}, "Find series"), inp), dl);
+  }
+
+  // EXPLORATORY (FD-61): B within | M1 with income-group year shocks removed; World, default preset only.
+  const X = (window.RESULTS || {}).exploratory, CODE = new Map(V.nodes.map((n, i) => [n.c, i]));
+  const INC = X && X.inc_B ? X.inc_B.map((e) => [CODE.get(e[0]), CODE.get(e[1]), e[2], e[3], e[4], e[5], e[6], e[7],
+    e[8].reduce((m, f) => (V.meta.edge_flags.includes(f) ? m | (1 << V.meta.edge_flags.indexOf(f)) : m), 0)]).filter((e) => e[0] != null && e[1] != null) : null;
+  const INC_ROW = X && X.income ? X.income.find((r) => r.network === "B within M1") : null;
+  const incOn = () => st.lens === "B" && st.net === "inc" && INC && st.geo === "WLD" && st.preset === "default";
+  function edges(lens, geo, preset) { return (lens === "B" && st.net === "inc" && INC && geo === "WLD" && preset === "default") ? INC : V.net[`${lens}|${geo}|${preset}`] || []; }
+  const tierOf = (e) => (incOn() ? ((e[8] & WARN_MASK) ? 2 : 1) : U.edgeTier(st.lens, st.geo, e));
+
+  function draw() {
+    st.save();
+    const SO = U.strictOnly() && st.preset !== "strict" && !incOn(), SS = U.strictSet(st.lens, st.geo);
+    const E = edges(st.lens, st.geo, st.preset).filter((e) => (st.sign === "both" || (st.sign === "pos" ? e[7] > 0 : e[7] < 0)) && (!SO || SS.has(e[0] + "-" + e[1])));
+    const cnt = V.counts[`${st.lens}|${st.geo}|${st.preset}`] || {};
+    const note = st.lens !== "C" ? U.stratumNote(st.lens, st.geo, st.preset) : null;
+    $("#sub").innerHTML = `Series × series · <b>${esc(U.geoName(st.geo))}</b> · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b> · ` +
+      (st.lens === "C" ? `${int(cnt.est)} edges fitted, <b>${int(cnt.sig)}</b> selected above the placebo` :
+        `${int(cnt.m)} pairs tested, <b>${int(cnt.disc)}</b> significant (${cnt.mt} q ≤ 0.05, ≈${cnt.efd} expected false)`);
+    if (incOn() && INC_ROW) $("#sub").innerHTML = `Series × series · <b>World</b> · B within Δ | M1, <b>income-residual</b> <span class="flag warn">exploratory, FD-61</span> · preset <b>default</b> · ${int(INC_ROW.tested_residual)} pairs tested, <b>${int(INC_ROW.sig_residual)}</b> significant (≈${(+INC_ROW.expected_false_residual).toFixed(0)} expected false) · registered ${int(INC_ROW.sig_registered)}: ${int(INC_ROW.kept_same_sign)} kept with the same sign, ${int(INC_ROW.sign_reversed)} reversed. Strict-only and robustness tiers do not apply (the residual network exists at default only).`;
+    else if (st.lens === "B" && st.net === "inc") $("#sub").innerHTML += ` · <span class="flag warn">income-residual network exists for World, default only: showing registered</span>`;
+    if (SO) $("#sub").innerHTML += ` · <b>strict only: ${E.length} links shown</b>`;
+    $("#leg").innerHTML = U.legendSign() + U.legendRob() +
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="0.6"/></svg>|est| 0.05</span>` +
+      `<span class="k"><svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="var(--ink-3)" stroke-width="2.4"/></svg>|est| ≥ 0.6</span>` +
+      `<span class="k"><svg width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="#888"/></svg>series, filled in its goal colour; size = degree here</span>`;
+    const deg = new Map();
+    E.forEach((e) => { deg.set(e[0], (deg.get(e[0]) || 0) + 1); deg.set(e[1], (deg.get(e[1]) || 0) + 1); });
+    const svg = $("#net"); svg.innerHTML = "";
+    const LY = st.layout === "ring" ? ringLayout() : clusterLayout();
+    const P = (i) => LY.pos.get(i);
+    for (const [g, angs] of LY.goals) {
+      if (g === 99 || g === 0) continue;
+      const a0 = Math.min(...angs), a1 = Math.max(...angs), am = (a0 + a1) / 2;
+      if (st.layout === "ring") {
+        const r1 = LY.R + 9;
+        if (angs.length > 1) U.s("path", { d: `M${C0 + r1 * Math.cos(a0)},${C0 + r1 * Math.sin(a0)} A${r1},${r1} 0 0 1 ${C0 + r1 * Math.cos(a1)},${C0 + r1 * Math.sin(a1)}`, fill: "none", stroke: U.goal(g).col, "stroke-width": 2 }, svg);
+      }
+      const rl = st.layout === "ring" ? LY.R + 28 : LY.R;
+      const x = C0 + rl * Math.cos(am), y = C0 + rl * Math.sin(am);
+      U.goalGlyph(svg, g, x, y, 22);
+    }
+    if (note) { const t = U.s("text", { x: SZ / 2, y: 30, "text-anchor": "middle", class: "lbl2" }, svg); t.textContent = note; }
+    const gE = U.s("g", {}, svg), gN = U.s("g", {}, svg);
+    const sel = st.node === "" ? null : +st.node;
+    const paths = [];
+    E.forEach((e) => {
+      const a = P(e[0]), b = P(e[1]);
+      if (!a || !b) return;
+      const on = sel == null || e[0] === sel || e[1] === sel;
+      const p = U.s("path", {
+        d: LY.bundle != null ? `M${a[0].toFixed(1)},${a[1].toFixed(1)} Q${(C0 + ((a[0] + b[0]) / 2 - C0) * LY.bundle).toFixed(1)},${(C0 + ((a[1] + b[1]) / 2 - C0) * LY.bundle).toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)}` : U.curve(a[0], a[1], b[0], b[1], 0.12), fill: "none", stroke: U.signColor(e[7]), "stroke-dasharray": U.signDash(e[7]),
+        "stroke-width": ((0.5 + 3.2 * Math.min(0.6, Math.abs(e[2]))) * U.ROB.wk[tierOf(e)]).toFixed(2),
+        opacity: on ? (sel == null ? U.ROB.op[tierOf(e)] * 0.8 : U.ROB.op[tierOf(e)]) : 0.04, "stroke-linecap": "round",
+      }, gE);
+      p.addEventListener("mousemove", (ev) => U.tip(ev, `${U.gchip(V.nodes[e[0]].g)} ${esc(U.nodeLabel(e[0], 50))}<br>${U.gchip(V.nodes[e[1]].g)} ${esc(U.nodeLabel(e[1], 50))}<br>` +
+        `<b>${fmt(e[2])}</b> [${fmt(e[3])}, ${fmt(e[4])}] ${U.LENS[st.lens].units} · n=${e[5]} countries · q=${fmtq(e[6])}<br><span class="muted">${esc(U.LENS[st.lens].wording)}</span>`));
+      p.addEventListener("mouseleave", (ev) => U.tip(ev));
+      paths.push(p);
+    });
+    const partners = new Set(sel == null ? [] : E.filter((e) => e[0] === sel || e[1] === sel).flatMap((e) => [e[0], e[1]]));
+    ORDER.forEach((i) => {
+      const p = P(i), n = V.nodes[i], d = deg.get(i) || 0;
+      const g = U.s("g", { style: "cursor:pointer" }, gN);
+      const r = d ? 2.6 + 1.1 * Math.sqrt(d) : 2.2;
+      U.s("circle", { cx: p[0], cy: p[1], r: r + 4, fill: "transparent" }, g);
+      U.s("circle", { cx: p[0], cy: p[1], r, fill: d ? (U.goal(n.g).col || "var(--ink-3)") : "var(--surface)",
+        stroke: i === sel ? "var(--hl)" : d ? "var(--surface)" : "var(--na)", "stroke-width": i === sel ? 2 : 0.8 }, g);
+      if (i === sel || partners.has(i) || (sel == null && d >= 10)) {
+        const out = st.layout === "ring";
+        const ca = Math.cos(p[2]), sa = Math.sin(p[2]);
+        const left = out ? ca < 0 : p[0] < C0;
+        const tx = out ? p[0] + ca * (r + 30) : p[0] + (left ? -(r + 3) : r + 3), ty = out ? p[1] + sa * (r + 30) : p[1];
+        const deg_ = out ? (Math.atan2(sa, ca) * 180) / Math.PI + (left ? 180 : 0) : 0;
+        const t = U.s("text", { x: tx, y: ty + 3.5, "text-anchor": left ? "end" : "start", class: i === sel ? "" : "lbl2",
+          style: "font-size:10px" + (i === sel ? ";font-weight:600" : ""), transform: out ? `rotate(${deg_.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)})` : null }, g);
+        t.textContent = U.nodeLabel(i);
+      }
+      g.addEventListener("mousemove", (ev) => U.tip(ev, `${U.gchip(n.g)} <b>${esc(U.nodeLabel(i))}</b><br>${U.nodeMeta(i)}<br><span class="muted">${d} significant edges here</span>`));
+      g.addEventListener("mouseleave", (ev) => U.tip(ev));
+      if (d) U.focusable(g, `${U.nodeLabel(i)}, ${d} edges`, () => { st.node = i === sel ? "" : String(i); draw(); });
+      else g.addEventListener("click", () => { st.node = String(i); draw(); });
+    });
+    panel(E, deg);
+  }
+
+  function metricsOf(i) {
+    if (st.lens === "C") return null;
+    return (V.metrics[`${st.lens}|${st.geo}|${st.preset}`] || {})[i] || {};
+  }
+
+  const glyph = (v) => v === 1 ? '<span style="color:var(--pos)" title="significant +">▲</span>' : v === -1 ? '<span style="color:var(--neg)" title="significant −">▼</span>' :
+    v === 0 ? '<span class="muted" title="estimated, not significant">○</span>' : v === 2 ? '<span class="muted" title="not estimable">·</span>' : '<span class="muted" title="not in this design\'s node set">–</span>';
+
+  function panel(E, deg) {
+    const p = $("#panel");
+    if (st.node === "") {
+      const top = [...deg.entries()].sort((a, b) => b[1] - a[1]).slice(0, 15);
+      p.innerHTML = `<h3>Most connected here</h3><p class="small muted">Degree = number of significant edges under this selection (spec §14.1 allows degree and strength, by sign; no betweenness on signed graphs).</p>
+        <table><thead><tr><th>Series</th><th class="num">edges</th></tr></thead><tbody>` +
+        top.map(([i, d]) => `<tr tabindex="0" data-i="${i}"><td>${U.gchip(V.nodes[i].g)} ${esc(U.nodeLabel(i, 48))}</td><td class="num">${d}</td></tr>`).join("") + `</tbody></table>`;
+      p.querySelectorAll("tr[data-i]").forEach((tr) => { const go = () => { st.node = tr.dataset.i; draw(); }; tr.onclick = go; tr.onkeydown = (e) => { if (e.key === "Enter") go(); }; });
+      return;
+    }
+    const i = +st.node, n = V.nodes[i];
+    const mine = E.filter((e) => e[0] === i || e[1] === i).sort((a, b) => Math.abs(b[2]) - Math.abs(a[2]));
+    const met = metricsOf(i);
+    const mrow = (k, t) => { const v = met && met[k]; if (!v) return ""; return `<span class="stat"><b>${k.startsWith("degree") ? v[0] : v[0].toFixed(2)}</b><span>${t}${v[1] != null ? ` [${v[1].toFixed(2)}, ${v[2].toFixed(2)}]` : ""}</span></span>`; };
+    const presence = (o) => incOn() ? '<span class="muted">n/a</span>' : U.PRESETS.map((pr) => {
+      const hit = edges(st.lens, st.geo, pr).some((e) => (e[0] === i && e[1] === o) || (e[0] === o && e[1] === i));
+      return `<span title="${pr}: ${hit ? "significant" : "not significant / not estimable"}" style="color:${hit ? "var(--ink)" : "var(--ink-3)"}">${hit ? "●" : "○"}</span>`;
+    }).join("");
+    let html = `<p class="small"><button class="link" id="clr">Clear selection</button></p>
+      <p>${U.gchip(n.g)} <b>${esc(U.nodeLabel(i))}</b></p><p class="small">${esc(n.d)}</p>
+      <dl class="kv"><dt>Series code</dt><dd class="mono">${esc(n.c)}</dd><dt>Indicator · target</dt><dd>${esc(n.i)} · ${esc(n.t)}</dd><dt>Unit</dt><dd>${esc(n.u)}</dd>
+      <dt>Direction</dt><dd>${n.dir === 1 ? "higher = progress" : n.dir === -1 ? "lower = progress (flipped)" : "not signed"}</dd>
+      <dt>Countries (default)</dt><dd>${n.nc ?? "–"}</dd><dt>Modelled/estimated share</dt><dd>${n.me != null ? Math.round(n.me * 100) + "%" : "–"}</dd>
+      <dt>Series flags</dt><dd>${n.f.length ? n.f.map((f) => `<span class="flag">${esc(f.replace("flag_", "").replace(/_/g, " "))}</span>`).join("") : '<span class="muted small">none</span>'}</dd></dl>
+      <h3>Node metrics (${esc(U.geoName(st.geo))}, ${st.preset})</h3>
+      <div>${st.lens === "C" ? `<span class="stat"><b>${deg.get(i) || 0}</b><span>selected edges</span></span>` :
+        mrow("degree_pos", "degree +") + mrow("degree_neg", "degree −") + mrow("strength_pos", "strength +") + mrow("strength_neg", "strength −") + mrow("expected_influence", "expected infl.")}</div>
+      <p class="small muted">Positive and negative parts are reported separately, never netted (spec §14.1). Bootstrap CIs appear here when the merge provides them.</p>
+      <h3>Strongest partners (${mine.length})</h3>`;
+    if (!mine.length) html += `<p class="empty">No significant edge for this series under this selection.</p>`;
+    else html += `<div class="small muted" style="display:grid;grid-template-columns:1fr 150px;gap:4px;border-bottom:1px solid var(--rule-2);padding-bottom:3px"><span>Partner · flags</span><span>estimate, 95% CI (−1…+1)</span></div>` +
+      mine.slice(0, 14).map((e) => {
+        const o = e[0] === i ? e[1] : e[0];
+        const ag = AGREE.get(Math.min(i, o) + "-" + Math.max(i, o));
+        const agr = ag ? ag.slice(2).map(glyph).join("") : "–";
+        const warn = U.flags(e[8] & WARN_MASK, V.meta.edge_flags);
+        return `<div style="display:grid;grid-template-columns:1fr 150px;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--rule)">
+          <div class="small">${U.gchip(V.nodes[o].g)} <span title="${esc(U.nodeTitle(o))}">${esc(U.nodeLabel(o, 52))}</span></div>
+          <div>${U.forestSvg(e[2], e[3], e[4], { w: 150 })}</div>
+          <div class="small muted">${U.robChip(tierOf(e))} n=${e[5]} countries · q ${fmtq(e[6])} · presets L D S ${presence(o)} · designs <span title="A · B within · B between · C · D j→k · D k→j" style="letter-spacing:2px">${agr}</span>${(e[8] & WARN_MASK) ? "<br>" + warn : ""}</div>
+          <div class="small" style="font-variant-numeric:tabular-nums">${fmt(e[2])} [${fmt(e[3])}, ${fmt(e[4])}]</div></div>`;
+      }).join("") + `
+      <p class="small muted">Presets L D S: significant under loose, default and strict (● yes, ○ no). Designs (World, default; order A · B within · B between · C · D j→k · D k→j): ▲ significant +, ▼ significant −, ○ estimated but not significant, · not estimable, – not in that design's node set. D from the final merge.</p>`;
+    p.innerHTML = html;
+    $("#clr").onclick = () => { st.node = ""; draw(); };
+  }
+
+  controls();
+  draw();
+})();
+</script>
+</body>
+</html>

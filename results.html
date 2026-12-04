@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results</title>
+<link rel="stylesheet" href="v2.css">
+<style>
+  .prose { max-width: 860px; }
+  .prose p, .prose li { font-size: 14.5px; line-height: 1.6; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px 0; margin: 10px 0 20px; }
+  .src { font-size: 11px; color: var(--ink-3); }
+  .chart { max-width: 1000px; margin: 8px 0 6px; }
+  .cols2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  @media (max-width: 1000px) { .cols2 { grid-template-columns: 1fr; } }
+  .nd { font-size: 10px; border: 1px dashed var(--ink-3); border-radius: 3px; padding: 0 4px; color: var(--ink-2); white-space: nowrap; }
+  .xb { border-top: 1px solid var(--rule-2); padding: 10px 0 14px; max-width: 1000px; }
+  .xb h3 { margin: 4px 0 6px; }
+  .xb table { font-size: 12.5px; }
+  .box { border: 1px solid var(--rule-2); border-radius: 6px; padding: 12px 16px; margin: 14px 0; font-size: 13px; max-width: 1000px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Results: what the network shows, in plain language</h1>
+  <p class="subtitle">A showcase of the main run, built only from <span class="mono">04_network_analysis/network_findings.md</span> and its findings tables. Each chart cites its table id, for example [t01]. Unless stated otherwise: world stratum, default preset, main specification. The draft awaits owner review (gate G4).</p>
+  <div id="cav"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <section class="prose">
+    <h2>The short version</h2>
+    <ol>
+      <li><b>Within countries, year-to-year co-movement is sparse.</b> About 3% of tested pairs in A and under 1% in B are significant. Many of them link series that measure nearly the same thing; those pairs are marked <span class="nd">near-definitional</span> below.</li>
+      <li><b>Co-movement in levels mostly reflects shared trends.</b> Only 75 of 518 level links also hold in year-to-year changes.</li>
+      <li><b>Differences between countries are about 55 times denser than co-movement within countries</b>, and largely track development level. Conditioning on income per head removes 61% of those links.</li>
+      <li><b>Candidate synergies outnumber candidate trade-offs:</b> about 2 : 1 in A and 6 : 1 in B.</li>
+      <li><b>What precedes what over time is fragile.</b> Of 50 Tier 2 links, 3 meet every robustness criterion. <span id="t3short"></span></li>
+    </ol>
+  </section>
+
+  <h2>1 · How dense is each layer? Synergies and trade-offs per design</h2>
+  <p class="small muted">Significant pairs at World, default. Bar length = number of significant pairs; the bar is split into positive (candidate synergy, blue) and negative (candidate trade-off, red, hatched). The figure on the right is the number tested.</p>
+  <div class="chart" id="c_density"></div>
+  <p class="src">Source: [t01], [t02]. Within (A, B within) and between (B between) are different questions, and their layers are never merged.</p>
+
+  <div class="cols2">
+    <div>
+      <h2>2 · Levels vs changes (Q1)</h2>
+      <div class="chart" id="c_funnel"></div>
+      <p class="src">Source: [t03]; levels–Δ Spearman across pairs from key_numbers.json.</p>
+    </div>
+    <div>
+      <h2>3 · Within vs between (Q2)</h2>
+      <div id="c_wb"></div>
+      <p class="src">Source: [t04], [t04b].</p>
+    </div>
+  </div>
+
+  <h2>4 · Which links survive the robustness checks? (Q6)</h2>
+  <p class="small muted">Retention = the share of the main run's significant links (among those estimable in the variant) that stay significant with the same sign. Each check changes one thing. Dark cells mean most links survive; cells marked “·” were not run for that design.</p>
+  <div class="chart" id="c_ret"></div>
+  <p class="src">Source: [t07]; presets [t07b].</p>
+
+  <div class="cols2">
+    <div>
+      <h2>5 · Hubs: series with the most links</h2>
+      <p class="small muted">The allowed node metrics only (positive and negative strength kept separate, no betweenness). Hub status depends on the design more than on the threshold: Kendall τ is 0.44 between A and B, against 0.78–0.81 between presets [t11c].</p>
+      <div id="c_hubs"></div>
+      <p class="src">Source: [t11b].</p>
+    </div>
+    <div>
+      <h2>6 · Regions and income groups</h2>
+      <p class="small muted">Significant within-country pairs per stratum (default), split by sign. The strata differ in power, so a short bar can mean “not detected here” rather than “absent”.</p>
+      <div class="controls" id="ctl10"></div>
+      <div id="c_strata"></div>
+      <p class="src">Source: [t10]. Northern Europe in B (10 countries, 125 links) is out of line with every other stratum and is flagged for a check (network_findings.md §10).</p>
+    </div>
+  </div>
+
+  <h2>7 · Time: what precedes what, and trade partners (design D)</h2>
+  <div class="box"><b>Disclosure (spec §1.3).</b> <span id="disc"></span></div>
+  <div class="cols2">
+    <div>
+      <h3>Tier 2 precedence: 50 links, and how many are robust</h3>
+      <div id="c_prec"></div>
+      <p class="src">Source: [t15], [t15b], [t09b].</p>
+    </div>
+    <div>
+      <h3>Tier 1: home change and partners' earlier change (13 of 176)</h3>
+      <div id="c_t1"></div>
+      <h3>Tier 4: registered cross-KPI hypotheses (2 of 19)</h3>
+      <div id="c_t4"></div>
+      <p class="src">Source: [t15c], [t09g], [t09f].</p>
+    </div>
+  </div>
+
+  <h2>8 · Links that recur</h2>
+  <p class="small muted">The strongest same-year links at World (top 15 per design), and the pairs “robust everywhere” in the South America worked example (significant with the same sign at World, in Latin America and the Caribbean, in South America and in UMC; approximate class). <span class="nd">near-definitional</span> marks pairs that share a target or measure overlapping quantities (Agent 6 judgement; the owner should confirm).</p>
+  <div class="legend" id="leg16"></div>
+  <div class="controls" id="ctl16"></div>
+  <div class="cols2"><div id="c_top"></div><div id="c_robust"></div></div>
+  <p class="src">Source: [t16], [t14b]; near-definitional list: concepts/v2/near_definitional.csv plus the same-target rule.</p>
+
+  <section class="prose">
+    <h2>9 · What these results mean, and what they do not</h2>
+    <ul>
+      <li><b>They describe association.</b> “Co-moves with” and “precedes” are statements about the data, not about mechanisms. A link is never evidence that pushing one indicator moves another, and nothing here ranks where to act.</li>
+      <li><b>Cross-goal interlinkage is thin within countries.</b> Studies built on levels or cross-sections report many more links than this panel supports within countries. Most of those links reflect shared trends and development level.</li>
+      <li><b>A's world links partly reflect shocks shared by countries of similar income.</b> About a third survive a same-income placebo. B's links are much less affected (0.84).</li>
+      <li><b>D is hypothesis-generating.</b> Its test is somewhat liberal (simulated size about 8%), conditional (Tier 3) cross-KPI precedence is not distinguishable from chance in any layer or preset, and the Tier 4 discoveries are not ladder-robust.</li>
+      <li><b>Regional detail is limited by power.</b> Most globally robust links are “not shown in the region” because the region has too few countries to detect them, not because the data contradict them.</li>
+      <li><b>Expected false discoveries:</b> about 11 of A's 225, 3 of B's 62 and 2.5 of D Tier 2's 50 links may be false [t02].</li>
+      <li><b>Cannot be concluded</b> (spec §15.4): anything about SDG 13 at country level; goal-level statements about SDGs 4, 11 or 14 beyond “few pairs”; any D spillover read as transmission through trade.</li>
+    </ul>
+  </section>
+  <h2 id="explor">10 · Exploratory checks (post-registration)</h2>
+  <div class="box" style="border-style:dashed"><span class="flag warn">EXPLORATORY</span> Everything in this section was added after the registered run (Agent 5, FD-61 to FD-67). Each metric was declared before it was run; none of it changes a registered number above. Statements are about association; “precedes” is used only for design D. <span class="src" id="xsrc"></span></div>
+  <div id="xp"></div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/results.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, $, esc, fmt, fmtq, int } = U;
+  U.chrome({ d: true });
+  const R = window.RESULTS;
+  if (!R) { $("main").prepend(h("p", { class: "banner" }, "results.js missing: run build_results_data.py")); return; }
+  $("#cav").append(U.caveat("Every statement is an association (“co-moves with”) or, for design D, a temporal ordering (“precedes”). None is causal, and none ranks where to act."));
+  $("#disc").textContent = V.meta.amendments_disclosure || "";
+  $("#t3short").innerHTML = (() => { const r = U.t3Row(R, "WLD", "default"); return r ? `Conditional precedence (Tier 3) is not distinguishable from chance: ${r.selected_cross} cross-KPI link observed vs ${r.expected_cross_like_for_like.toFixed(1)} expected at World. ${U.T3TAG}` : ""; })();
+  const S = R.series;
+  const lab = (c) => (S[c] ? S[c].l : c);
+  const tip = (c) => (S[c] ? `${S[c].d}${S[c].i ? " · indicator " + S[c].i : ""} · ${c}` : c);
+  const chip = (c) => U.gchip(S[c] ? S[c].g : 0);
+  const ser = (c) => `${chip(c)} <span title="${esc(tip(c))}">${esc(lab(c))}</span>`;
+  const nd = (a, b) => { const r = R.near_definitional[[a, b].sort().join("|")]; return r ? ` <span class="nd" title="${esc(r)}">near-definitional</span>` : ""; };
+  const row = (f) => R.t01.find((r) => r.preset === "default" && f(r));
+
+  // tiles
+  const t = (n, s) => h("span", { class: "stat" }, h("b", {}, n), h("span", {}, s));
+  const A = row((r) => r.model === "A" && r.design === "within_delta"), B = row((r) => r.model === "B" && r.design === "within_delta" && r.conditioning === "M1");
+  const Bb = row((r) => r.model === "B" && r.design === "between_levels" && r.conditioning === "none");
+  const D2 = row((r) => r.model === "D" && r.tier === 2), D1 = row((r) => r.model === "D" && r.tier === 1 && r.edge_type === "own_spillover");
+  const T4 = row((r) => r.model === "D" && r.tier === 4);
+  $("#tiles").append(t(int(A.significant), `of ${int(A.tested)} · A within (Δ)`), t(int(B.significant), `of ${int(B.tested)} · B within | M1`),
+    t(int(Bb.significant), `of ${int(Bb.tested)} · B between (levels)`), t("32", "C selected (B5 18 + B2-11 14)"),
+    t(int(D2.significant), `of ${int(D2.tested)} · D precedes`), t(int(D1.significant), `of ${int(D1.tested)} · D own spillover`), t(int(T4.significant), `of ${int(T4.tested)} · D registered pairs`));
+
+  // 1 density bars
+  const sets = [["A within, changes", (r) => r.model === "A" && r.design === "within_delta"],
+    ["B within, changes | GDP growth, inflation", (r) => r.model === "B" && r.design === "within_delta" && r.conditioning === "M1"],
+    ["C conditional (block B5)", (r) => r.model === "C" && r.block === "B5"],
+    ["D precedes (Tier 2)", (r) => r.model === "D" && r.tier === 2],
+    ["A within, levels (baseline)", (r) => r.model === "A" && r.design === "within_levels"],
+    ["B between, changes", (r) => r.model === "B" && r.design === "between_changes" && r.conditioning === "none"],
+    ["B between, changes | income per head", (r) => r.model === "B" && r.design === "between_changes" && r.conditioning === "logGDPpc_mean"],
+    ["B between, levels", (r) => r.model === "B" && r.design === "between_levels" && r.conditioning === "none"],
+    ["B between, levels | income per head", (r) => r.model === "B" && r.design === "between_levels" && r.conditioning === "logGDPpc_mean"]];
+  const rows = sets.map(([n, f]) => [n, row(f)]).filter((x) => x[1]);
+  const mx = Math.max(...rows.map((x) => x[1].significant));
+  const Wd = 1000, lw = 290, bw = 470, rh = 30;
+  const svg = U.s("svg", { viewBox: `0 0 ${Wd} ${rows.length * rh + 10}`, role: "img", "aria-label": "Significant pairs per design, split by sign" });
+  const defs = U.s("defs", {}, svg);
+  const pat = U.s("pattern", { id: "hatch", width: 5, height: 5, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
+  U.s("rect", { width: 5, height: 5, fill: "var(--neg)" }, pat); U.s("line", { x1: 0, y1: 0, x2: 0, y2: 5, stroke: "var(--surface)", "stroke-width": 1.2 }, pat);
+  rows.forEach(([n, r], k) => {
+    const y = 6 + k * rh, sc = bw / mx, wp = r.synergy * sc, wn = r.tradeoff * sc;
+    const tx = U.s("text", { x: lw - 10, y: y + 14, "text-anchor": "end" }, svg); tx.textContent = n;
+    U.s("rect", { x: lw, y, width: Math.max(1, wp), height: 18, fill: "var(--pos)", rx: 1.5 }, svg);
+    U.s("rect", { x: lw + wp + 1, y, width: Math.max(1, wn), height: 18, fill: "url(#hatch)", rx: 1.5 }, svg);
+    const v = U.s("text", { x: lw + wp + wn + 8, y: y + 14, style: "font-weight:600" }, svg); v.textContent = `${int(r.significant)}  (${int(r.synergy)} + / ${int(r.tradeoff)} −)`;
+    const tt = U.s("text", { x: Wd - 4, y: y + 14, "text-anchor": "end", class: "lbl3" }, svg); tt.textContent = `of ${int(r.tested || r.estimated)}`;
+    if (k === 3) U.s("line", { x1: 0, y1: y + rh - 5, x2: Wd, y2: y + rh - 5, stroke: "var(--rule-2)", "stroke-dasharray": "3 3" }, svg);
+  });
+  $("#c_density").append(svg);
+  $("#c_density").append(h("p", { class: "small" }, "Above the dashed line: same-year links within countries and lagged links. Below it: the levels baseline and the between-country (ecological) layer. B between levels has about 55 times as many links as B within."));
+
+  // 2 funnel
+  const F = Object.fromEntries(R.t03.map((r) => [r.step, r.n]));
+  const fr = [["pairs with a levels estimate", R.t03[0].n], ["significant in levels", R.t03[1].n], ["pairs with a Δ estimate", R.t03[2].n],
+    ["significant in Δ (changes)", R.t03[3].n], ["significant in both", R.t03[4].n], ["… with the same sign", R.t03[5].n]];
+  const fm = Math.max(...fr.map((x) => x[1]));
+  $("#c_funnel").innerHTML = fr.map(([n, v]) => `<div style="display:grid;grid-template-columns:190px 1fr 56px;gap:8px;align-items:center;font-size:12px;padding:2px 0"><span>${n}</span><span style="height:9px;background:var(--ink-3);width:${Math.max(0.6, (100 * v) / fm)}%;border-radius:0 2px 2px 0"></span><span class="num" style="text-align:right">${int(v)}</span></div>`).join("") +
+    `<p class="small">Across all pairs, the levels and Δ estimates correlate at only ${R.key_numbers.q1_levels_delta_spearman[0].toFixed(2)} (Spearman, ${int(R.key_numbers.q1_levels_delta_spearman[1])} pairs). Detrending keeps 64 of the 518 level links.</p>`;
+
+  // 3 within vs between
+  const nm = { none: "unconditioned", logGDPpc_mean: "given income per head" };
+  $("#c_wb").innerHTML = `<table><thead><tr><th>Between edge</th><th class="num">between sig.</th><th class="num">both sig.</th><th class="num">same sign</th><th class="num">Spearman</th></tr></thead><tbody>` +
+    R.t04.map((r) => `<tr><td>${r.between.replace("_", " ")} · ${nm[r.conditioning] || r.conditioning}</td><td class="num">${int(r.between_significant)}</td><td class="num">${r.both_significant}</td><td class="num">${r.both_same_sign} of ${r.both_significant}</td><td class="num">${r.spearman_within_vs_between.toFixed(2)}</td></tr>`).join("") +
+    `</tbody></table><p class="small">Within and between estimates are almost unrelated across pairs. Where both are significant, the signs agree in all but one pair. The level-dependent pairs (opposite signs) are ${[...new Map(R.t04b.map((r) => [r.node_a + '|' + r.node_b, r])).values()].map((r) => ser(r.node_a) + " – " + ser(r.node_b)).join("; ")}.</p>`;
+
+  // 4 retention grid
+  const T7 = R.t07.filter((r) => r.retention_share_of_estimable != null && r.main_significant > 0);
+  const tg = ["A", "B", "C", "D2", "D1"], tgn = { A: "A within Δ (225)", B: "B within (62)", C: "C (32)", D2: "D precedes (50)", D1: "D own spillover (13)" };
+  const vars = [...new Set(T7.filter((r) => tg.includes(r.target) && !r.variant.startsWith("S-DROPGOAL")).map((r) => r.variant))].sort();
+  const dg = T7.filter((r) => r.variant.startsWith("S-DROPGOAL") && r.target === "C").map((r) => r.retention_share_of_estimable);
+  const VN = { "S-CENS": "censored values tied at bottom", "S-CPI": "log inflation", "S-GAP": "changes across gaps ≤ 3 y", "S-GDP": "UN GDP growth series",
+    "S-LOG": "log changes", "S-QS": "questionable slices in", "S-WEIGHT": "equal country weight", "S-Y2425": "drop 2024–25", "S-Y2021": "drop 2020–21",
+    "S-ME": "modelled values out", "S-M2": "+ unemployment control", "S-NULLINC": "same-income placebo", "S-YDINC": "income-group year means",
+    "S-NDELTA-12": "≥ 12 shared changes", "S-NDELTA-20": "≥ 20 shared changes", "S-SCALE-pooled_sd": "pooled scaling", "S-SCALE-rank_int": "rank-normal changes",
+    "S-SIGN80": "sign stability 80%", "S-PDC": "distance correlation", "S-LAG1": "lag 1 only", "S-RUNG-L1": "ladder L1", "S-RUNG-L2": "ladder L2", "S-RUNG-L3": "ladder L3",
+    "S-WCONTIG": "contiguity weights", "S-RUNG-L0": "ladder L0", "S-COMP": "target composites", "S-DETR": "detrended levels" };
+  const cw = 120, lw2 = 260;
+  const g = U.s("svg", { viewBox: `0 0 ${lw2 + tg.length * cw} ${30 + vars.length * 22}`, role: "img", "aria-label": "Retention by robustness check and design" });
+  tg.forEach((d, j) => { const x = U.s("text", { x: lw2 + j * cw + cw / 2, y: 16, "text-anchor": "middle", style: "font-weight:600" }, g); x.textContent = tgn[d]; });
+  vars.forEach((v, i) => {
+    const y = 28 + i * 22;
+    const lt = U.s("text", { x: lw2 - 10, y: y + 13, "text-anchor": "end" }, g); lt.textContent = `${VN[v] || v} (${v})`;
+    tg.forEach((d, j) => {
+      const r = T7.find((x) => x.variant === v && x.target === d);
+      const x0 = lw2 + j * cw + 10;
+      if (!r) { const n = U.s("text", { x: x0 + (cw - 20) / 2, y: y + 13, "text-anchor": "middle", class: "lbl3" }, g); n.textContent = "·"; return; }
+      const s = r.retention_share_of_estimable;
+      U.s("rect", { x: x0, y: y + 3, width: cw - 52, height: 14, fill: "none", stroke: "var(--rule-2)", rx: 2 }, g);
+      U.s("rect", { x: x0, y: y + 3, width: (cw - 52) * s, height: 14, fill: "var(--ink-2)", opacity: 0.25 + 0.6 * s, rx: 2 }, g);
+      const n = U.s("text", { x: x0 + cw - 46, y: y + 14, style: "font-size:10px;font-weight:600" }, g); n.textContent = s.toFixed(2);
+    });
+  });
+  $("#c_ret").append(g);
+  if (dg.length) $("#c_ret").append(h("p", { class: "small" }, `C, dropping one goal at a time (S-DROPGOAL): retention ${Math.min(...dg).toFixed(2)}–${Math.max(...dg).toFixed(2)} across ${dg.length} goals.`));
+  $("#c_ret").append(h("p", { class: "small" }, `Presets (significant at loose / default / strict): ` + R.t07b.map((r) => `${r.target} ${r.sig_loose} / ${r.sig_default} / ${r.sig_strict}`).join(" · ") +
+    ". B's within links are the most stable set. A loses about two thirds of its links under income-group nulls. D precedence falls to 0.20 at the strongest common-shock control."));
+
+  // 5 hubs
+  const HN = { strength_pos: "positive strength", strength_neg: "negative strength", expected_influence: "expected influence", predictive_reach_out: "precedes most (reach out)", predictive_reach_in: "preceded most (reach in)" };
+  const DN = { within_delta: "B within", conditional: "C (block B5)", temporal: "D Tier 2", between_levels: "B between levels" };
+  $("#c_hubs").innerHTML = R.t11b.map((hb) => `<p class="small" style="margin:10px 0 2px"><b>${DN[hb.design] || hb.design} · ${HN[hb.metric] || hb.metric}</b></p>` +
+    hb.rows.slice(0, 5).map((r) => `<div class="small" style="display:grid;grid-template-columns:1fr 50px;gap:6px"><span>${ser(r.node)}</span><span class="num" style="text-align:right">${r.value.toFixed(2)}</span></div>`).join("")).join("") +
+    `<p class="small muted">A within Δ: the highest positive strength is in energy intensity, CO₂ per GDP, basic sanitation, zero-tariff lines and open defecation (network_findings.md §9.1).</p>`;
+
+  // 6 strata
+  const stSt = { model: "A" };
+  function strata() {
+    $("#ctl10").innerHTML = "";
+    $("#ctl10").append(U.seg("Design", [["A", "A within Δ"], ["B", "B within | M1"]], stSt.model, (v) => { stSt.model = v; strata(); }));
+    const et = stSt.model === "A" ? "pooled_within_corr" : "within_partial";
+    const rr = R.t10.filter((r) => r.model === stSt.model && r.edge_type === et && ["income_group", "region"].includes(r.geo_level))
+      .sort((a, b) => (a.geo_level === b.geo_level ? b.significant - a.significant : a.geo_level === "income_group" ? -1 : 1));
+    const m2 = Math.max(...rr.map((r) => r.significant), 1);
+    $("#c_strata").innerHTML = rr.map((r) => `<div style="display:grid;grid-template-columns:190px 1fr 110px;gap:8px;align-items:center;font-size:12px;padding:2px 0">
+      <span>${esc(U.geoName(r.geo_unit))}</span><span style="display:flex;height:10px"><span style="width:${(100 * r.synergy) / m2}%;background:var(--pos)"></span><span style="width:${(100 * r.tradeoff) / m2}%;background:repeating-linear-gradient(45deg,var(--neg) 0 3px,var(--surface) 3px 4px)"></span></span>
+      <span class="num" style="text-align:right">${r.significant} of ${int(r.tested)}</span></div>`).join("");
+  }
+  strata();
+
+  // 7 D
+  const P = R.t15, robust = P.filter((r) => r.precedence_class === "robust precedence");
+  const cls = R.t15b.map((r) => `<tr><td>${esc(r.class)}</td><td class="num">${r.edges}</td></tr>`).join("");
+  const fl = R.t09b[0];
+  $("#c_prec").innerHTML = `<table><tbody>${cls}</tbody></table>
+    <p class="small">Flags among the 50: ${fl.ladder_robust} ladder-robust · ${fl.lead_flagged} lead-flagged · ${fl.few_clusters} with fewer than 30 countries · ${fl.mixed_sign_lags} with lag signs that differ · ${fl.me_dependent} depending on modelled values. The family's placebo-null count is 4, against 50 observed.</p>
+    <h3>The three robust-precedence links</h3>` +
+    robust.map((r) => `<div style="padding:6px 0;border-bottom:1px solid var(--rule)" class="small">${ser(r.node_a)} <b>precedes</b> ${ser(r.node_b)}${nd(r.node_a, r.node_b)}<br>
+      <span class="muted">b ${fmt(r.estimate)} SD per SD · q ${fmtq(r.q_fdr)} · ${r.n_countries} countries · ${r.estimate > 0 ? "candidate synergy" : "candidate trade-off"}</span></div>`).join("") +
+    `<h3>Tier 3: conditional precedence, given the other block KPIs</h3><p class="small">${U.t3Text(R, "WLD", "default")}</p>` +
+    `<table><thead><tr><th>Layer</th><th>Preset</th><th class="num">cross-KPI selected</th><th class="num">expected by chance</th><th class="num">chance 95th pct</th><th class="num">own-lag (persistence)</th><th class="num">expected</th></tr></thead><tbody>` +
+    R.t08b.slice().sort((a, b) => (a.geo_unit === "WLD" ? -1 : b.geo_unit === "WLD" ? 1 : a.geo_unit.localeCompare(b.geo_unit)) || U.PRESETS.indexOf(a.preset) - U.PRESETS.indexOf(b.preset))
+      .map((r) => `<tr><td>${esc(U.geoName(r.geo_unit))}</td><td>${r.preset}</td><td class="num"><b>${r.selected_cross}</b></td><td class="num">${r.expected_cross_like_for_like.toFixed(1)}</td><td class="num">${r.p95_cross_count_null.toFixed(0)}</td><td class="num">${r.selected_self}</td><td class="num">${r.expected_self_like_for_like.toFixed(1)}</td></tr>`).join("") +
+    `</tbody></table>` +
+    (R.t09e && R.t09e[0] ? `<p class="small">Tier 1 persistence (world, the home of own-lag terms): median φ ${fmt(R.t09e[0].median_phi)} (interquartile range ${fmt(R.t09e[0].q25)} to ${fmt(R.t09e[0].q75)}); ${Math.round(100 * R.t09e[0].share_positive)}% of ${R.t09e[0].kpis} KPIs have φ > 0.</p>` : "") +
+    `<p class="small muted">Source: [t08b corrected FD-64], findings/corrections/ (like-for-like null, 100 draws), [t09e]. The single selected cross-KPI edge at World is not interpreted.</p>`;
+  const F15 = (r) => [r.flag_ladder_robust ? "ladder-robust" : null, r.flag_p2_lead ? "lead-flagged" : null, r.flag_few_clusters ? "&lt; 30 countries" : null, r.flag_unsigned ? "unsigned" : null,
+    r.contig_significant ? "also with contiguity W" : null].filter(Boolean).map((x) => `<span class="flag">${x}</span>`).join("");
+  $("#c_t1").innerHTML = R.t15c.slice().sort((a, b) => b.estimate - a.estimate).map((r) => `<div class="small" style="display:grid;grid-template-columns:1fr 160px;gap:6px;padding:3px 0;border-bottom:1px solid var(--rule)"><span>${ser(r.node_a)}<br>${F15(r)}</span>
+    <span>${U.forestSvg(r.estimate, r.ci_low, r.ci_high, { w: 110, min: -0.6, max: 0.6, sig: r.flag_unsigned ? false : true })} ${fmt(r.estimate)}</span></div>`).join("") +
+    `<p class="small muted">Only Internet use is ladder-robust, has no lead flag, and is significant with the same sign under contiguity weights (network_findings.md §8.3; the owner should confirm this reading).</p>`;
+  const T4s = R.t09g.filter((r) => r.significant);
+  $("#c_t4").innerHTML = T4s.map((r) => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--rule)">partners' ${ser(r.node_a)} (lagged) co-moves with home ${ser(r.node_b)}<br><span class="muted">s ${fmt(r.estimate)} · q ${fmtq(r.q_fdr)} · ${r.n_countries} countries · ${r.flag_ladder_robust ? "ladder-robust" : "not ladder-robust"}${r.flag_p2_lead ? " · lead-flagged" : ""}</span></div>`).join("") +
+    `<p class="small muted">Neither is evidence of transmission through trade (spec §15.4).</p>`;
+
+  // 8 recurring links
+  const st16 = { set: "A within Delta" };
+  $("#leg16").innerHTML = U.legendRob() + `<span class="k">Tier chips use the view data (edges.parquet via v2_data.js), with the same rule as views a–e.</span>`;
+  const IDX = new Map(V.nodes.map((n, i) => [n.c, i]));
+  const tierOf = (set, a, b) => {
+    const lens = set === "A within Delta" ? "A" : set === "B within M1" ? "B" : null;
+    if (!lens) return "";
+    const ia = IDX.get(a), ib = IDX.get(b);
+    const e = (V.net[`${lens}|WLD|default`] || []).find((x) => (x[0] === ia && x[1] === ib) || (x[0] === ib && x[1] === ia));
+    return e ? " " + U.robChip(U.edgeTier(lens, "WLD", e)) : "";
+  };
+  function top() {
+    $("#ctl16").innerHTML = "";
+    $("#ctl16").append(U.seg("Set", [["A within Delta", "A within Δ"], ["B within M1", "B within | M1"], ["C B5", "C (B5)"], ["B between levels none", "B between levels"]], st16.set, (v) => { st16.set = v; top(); }));
+    const rr = R.t16.filter((r) => r.set === st16.set);
+    $("#c_top").innerHTML = `<h3>Strongest links · ${esc(st16.set)}</h3>` + rr.map((r) => `<div class="small" style="display:grid;grid-template-columns:1fr 120px;gap:6px;padding:4px 0;border-bottom:1px solid var(--rule)">
+      <span>${ser(r.node_a)}<br>${ser(r.node_b)}${nd(r.node_a, r.node_b)}${tierOf(st16.set, r.node_a, r.node_b)}</span><span>${U.forestSvg(r.estimate, null, null, { w: 70 })} ${fmt(r.estimate)}<br><span class="muted">${r.n_countries ? r.n_countries + " countries" : ""}</span></span></div>`).join("");
+  }
+  top();
+
+  // ---- 10 · EXPLORATORY (post-registration), every number from exploratory/*.csv via results.js
+  (function explor() {
+    const X = R.exploratory, box = $("#xp");
+    if (!X) { box.innerHTML = '<p class="empty">No exploratory outputs found.</p>'; return; }
+    $("#xsrc").textContent = `Source: ${X.source}/`;
+    const pct = (v) => (v == null ? "–" : `${Math.round(v * 100)}%`);
+    const f2 = (v) => (v == null ? "–" : (+v).toFixed(2));
+    const f3 = (v) => (v == null ? "–" : (+v).toFixed(3));
+    const blk = (title, body, src) => `<div class="xb"><h3>${title} <span class="flag warn">exploratory</span></h3>${body}<p class="src">Source: ${src}</p></div>`;
+    let out = "";
+    // income (item 2)
+    const inc = X.income;
+    out += blk("Is it just income? Links with development level removed",
+      `<p class="small">Within-country networks have income-group year shocks removed; between-country networks are conditioned on mean log GDP per capita. World, default preset.</p>
+      <table><thead><tr><th>Network</th><th class="num">significant: registered → residual</th><th class="num">kept, same sign</th><th class="num">lost</th><th class="num">new</th><th class="num">sign reversed</th><th class="num">≈ expected false (residual)</th></tr></thead><tbody>` +
+      inc.map((r) => `<tr><td>${esc(r.network)}</td><td class="num">${int(r.sig_registered)} → <b>${int(r.sig_residual)}</b></td><td class="num">${int(r.kept_same_sign)}</td><td class="num">${int(r.lost)}</td><td class="num">${int(r.new_after)}</td><td class="num">${int(r.sign_reversed)}</td><td class="num">${(+r.expected_false_residual).toFixed(0)}</td></tr>`).join("") +
+      `</tbody></table><p class="small">Between-country links mostly vanish once income per head is conditioned on; within-country networks keep their size, with no sign reversals, but partly different members. Not all turnover is income: many A edges sit near the cutoff. <a href="b_kpi_network.html#lens=B&geo=WLD&preset=default&net=inc">Compare the two B within networks →</a></p>`,
+      "income/income_summary.csv (FD-61)");
+    // power (item 4)
+    const P3 = X.power_t3.filter((r) => r.b > 0), P4 = X.power_t4.filter((r) => r.b > 0);
+    const W = 420, H = 190, L = 46, B = 34, T = 12, Rr = 96;
+    const xs = (b) => L + (b / 0.5) * (W - L - Rr), ys = (v) => T + (1 - v) * (H - T - B);
+    const line = (rows, dash, mk) => `<polyline points="${rows.map((r) => `${xs(r.b).toFixed(1)},${ys(r.detection_rate).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="1.3" stroke-dasharray="${dash}"/>` +
+      rows.map((r) => mk(xs(r.b), ys(r.detection_rate), r)).join("");
+    const dot = (x, y, r) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" fill="var(--ink)"><title>Tier 3, b=${r.b}: ${pct(r.detection_rate)} of ${r.tasks}</title></circle>`;
+    const sq = (x, y, r) => `<rect x="${(x - 3).toFixed(1)}" y="${(y - 3).toFixed(1)}" width="6" height="6" fill="var(--surface)" stroke="var(--ink)"><title>Tier 4, b=${r.b}: ${pct(r.detection_rate)} of ${r.pairs}</title></rect>`;
+    const last3 = P3[P3.length - 1], last4 = P4[P4.length - 1];
+    const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Detection rate against planted effect size for Tier 3 and Tier 4" style="max-width:100%">` +
+      [0, 0.5, 1].map((v) => `<line x1="${L}" x2="${W - Rr}" y1="${ys(v)}" y2="${ys(v)}" stroke="var(--rule-2)" stroke-width="0.6"/><text x="${L - 6}" y="${ys(v) + 4}" text-anchor="end" class="lbl2" style="font-size:10px">${v * 100}%</text>`).join("") +
+      [0.05, 0.1, 0.2, 0.3, 0.5].map((b) => `<text x="${xs(b)}" y="${H - B + 14}" text-anchor="middle" class="lbl2" style="font-size:10px">${b}</text>`).join("") +
+      `<text x="${(L + W - Rr) / 2}" y="${H - 4}" text-anchor="middle" class="lbl2" style="font-size:10px">planted effect b (within-country SD)</text>` +
+      line(P3, "", dot) + line(P4, "4 3", sq) +
+      `<text x="${xs(last3.b) + 8}" y="${ys(last3.detection_rate) + 4}" style="font-size:11px">● Tier 3 (conditional)</text>` +
+      `<text x="${xs(last4.b) + 8}" y="${ys(last4.detection_rate) + 4}" style="font-size:11px">□ Tier 4 (register)</text></svg>`;
+    const w1 = (R.t3_edges || [])[0];
+    out += blk("What could Tiers 3 and 4 have detected? Detection vs planted effect size", `<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start"><div>${svg}</div>
+      <div class="small" style="max-width:440px"><p>Effects were planted in the real design-D arrays and the registered selection was re-run. Tier 3 picks up a planted edge ${pct(P3.find((r) => r.b === 0.2).detection_rate)} of the time at 0.2 SD and ${pct(P3.find((r) => r.b === 0.1).detection_rate)} at 0.1 SD; Tier 4 reaches ${pct(P4.find((r) => r.b === 0.3).detection_rate)} at 0.3 SD and ${pct(last4.detection_rate)} at 0.5 SD.</p>
+      <p>So the absence of Tier 3 cross-KPI links above chance argues against conditional precedence effects of about 0.2 SD or more; smaller effects are mostly missed. Tier 4 non-detections are consistent with low power and are <b>not</b> evidence of absence.</p>
+      <p class="muted">Background per simulated Tier 3 run: about ${f2(Math.min(...X.power_t3.map((r) => r.mean_false_cross_selections)))}–${f2(Math.max(...X.power_t3.map((r) => r.mean_false_cross_selections)))} false cross-KPI and ${(+X.power_t3[1].mean_own_lag_selections).toFixed(1)} own-lag selections, as in the registered layer.</p></div></div>`,
+      "power/power_t3_by_size.csv (15 pairs per size), power/power_t4_by_size_excl_registered.csv (18 register pairs not detected in the registered run); FD-62");
+    // prediction (item 3)
+    const P = X.predict, nm = { A: "A, same-year partners (nowcast)", B: "B within, same-year partners (nowcast)", T2: "D Tier 2, lagged links (forecast)" };
+    const pw = (w, s) => P[w].find((r) => r.set === s) || {};
+    out += blk("Do the links help out-of-sample prediction? Only a little",
+      `<p class="small">Fit 2001–2019, test 2020–2024 (sensitivity 2022–2024). MSE ratio = network ÷ own-lag baseline; below 1 = better.</p>
+      <table><thead><tr><th>Set</th><th class="num">median MSE ratio 2020–24 / 2022–24</th><th class="num">targets improved</th><th>declared rule</th><th>pooled ΔMSE carried by</th></tr></thead><tbody>` +
+      ["A", "B", "T2"].map((s) => { const a = pw("2020_2024", s), b = pw("2022_2024", s);
+        return `<tr><td>${nm[s]}</td><td class="num">${f3(a.median_ratio)} / ${f3(b.median_ratio)}</td><td class="num">${pct(a.share_improved)} / ${pct(b.share_improved)}</td><td>${a.improves_by_FD63_rule && b.improves_by_FD63_rule ? "met in both windows" : a.improves_by_FD63_rule || b.improves_by_FD63_rule ? "met in one window" : "not met"}</td><td class="small">${a.top_share_of_pooled != null ? `${esc(lab(a.top_target))} (${pct(a.top_share_of_pooled)})` : "–"}</td></tr>`; }).join("") +
+      `</tbody></table><p class="small">The gains are tiny: a median MSE reduction of ${(() => { const g = ["A", "B"].flatMap((s) => ["2020_2024", "2022_2024"].map((w) => (1 - pw(w, s).median_ratio) * 100)); return `${Math.min(...g).toFixed(1)}–${Math.max(...g).toFixed(1)}%`; })()} for the same-year sets. The precedence links (Tier 2) add no forecasting skill beyond own lags. <b>Caveat:</b> the pooled-ΔMSE part of the rule is carried almost entirely by a single sanitation series per set (last column), so it says little about the network as a whole.</p>`,
+      "predict/predict_summary_2020_2024.csv, predict_summary_2022_2024.csv; contributor shares computed from predict_per_target_*.csv; FD-63, FD-63a");
+    // expert maps (item 1)
+    const E = X.expert.filter((r) => r.comparison === "JRC consensus (expert/literature)");
+    const cov = (n) => X.expert_cov.find((r) => r.network === n) || {};
+    out += blk("Agreement with expert maps (sign of association)",
+      `<p class="small">Target level, JRC consensus records only, on pairs where both sources give a sign. Raw agreement is always shown next to the agreement expected if the two signs were independent: both sources are dominated by synergies, so high raw agreement is expected by chance.</p>
+      <table><thead><tr><th>Network</th><th class="num">pairs</th><th class="num">agreement observed</th><th class="num">expected by chance</th><th class="num">κ</th><th class="num">Fisher p</th><th class="num">testable targets (of 169)</th></tr></thead><tbody>` +
+      E.map((r) => `<tr><td>${esc(r.network.replace("_residual_income", " (income-residual)"))}</td><td class="num">${r.pairs_both_signed}</td><td class="num"><b>${f2(r.agreement)}</b></td><td class="num">${f2(r.expected_if_independent)}</td><td class="num">${f2(r.kappa)}</td><td class="num">${r.fisher_p != null ? f2(r.fisher_p) : "–"}</td><td class="num">${cov(r.network).targets_in_testable_pairs ?? "–"}</td></tr>`).join("") +
+      `</tbody></table><p class="small">Agreement beyond chance is not shown: κ is about zero for A and C; B is suggestive on few pairs only. Experts code judged interactions; ours are co-movement, so this is not validation of causal synergy. Weitz 2018 and ICSU 2017 give too few pairs to test.</p>`,
+      "expert/expert_sign_agreement.csv, expert_coverage.csv (primary crosswalk); FD-65");
+    // disaggregations (item 5)
+    const D = X.disagg.filter((r) => r.conditioning === "M1" && r.pair_set === "primary_sliced_x_total")
+      .sort((a, b) => (a.dimension === b.dimension ? 0 : a.dimension === "sex" ? -1 : 1) || (a.geo_unit === "WLD" ? -1 : b.geo_unit === "WLD" ? 1 : 0));
+    const sw = D.find((r) => r.dimension === "sex" && r.geo_unit === "WLD") || {};
+    out += blk("Women vs men, urban vs rural: no difference detected",
+      `<table><thead><tr><th>Contrast</th><th>stratum</th><th class="num">pairs</th><th class="num">significant: women or urban / men or rural / total slice</th><th class="num">contrasts significant (BH)</th><th class="num">typical difference |Δz|</th><th class="num">its uncertainty (bootstrap SE)</th></tr></thead><tbody>` +
+      D.map((r) => `<tr><td>${r.dimension === "sex" ? "women − men" : "urban − rural"}</td><td>${esc(U.geoName ? U.geoName(r.geo_unit) : r.geo_unit)}</td><td class="num">${int(r.pairs_estimated_both)}</td><td class="num">${r.sig_slice1} / ${r.sig_slice2} / ${r.sig_total}</td><td class="num"><b>${r.contrasts_significant}</b> of ${int(r.contrasts_tested)}</td><td class="num">${f3(r.median_abs_dz)}</td><td class="num">${f3(r.median_se_boot)}</td></tr>`).join("") +
+      `</tbody></table><p class="small">At world level the typical women − men difference (${f3(sw.median_abs_dz)}) is smaller than its uncertainty (${f3(sw.median_se_boot)}), so differences of this size could not be seen. Read this as <b>“not detected”</b>, not as “the same”. Location slices are largely modelled values. Default preset, M1, B within.</p>`,
+      "disagg/summary.csv (main contrast, default preset, M1); FD-67");
+    // ranking (item 7)
+    const rp = X.robust_pairs, st = (s) => X.rank_stability.filter((r) => r.measure === s && !r.setting.startsWith("primary") && !r.setting.startsWith("near-duplicates")).map((r) => r.spearman_vs_primary);
+    const rng = (a) => `${f2(Math.min(...a))}–${f2(Math.max(...a))}`;
+    const rrow = (r, k) => `<tr><td>${U.gchip(r.goal || (S[r.indicator] || {}).g || 0)} <span title="${esc(tip(r.indicator))}">${esc(lab(r.indicator))}</span></td><td class="num">${r[k]}</td><td class="num">${r.pairs_tested}</td></tr>`;
+    out += blk("Indicators with the most robust candidate synergies/trade-offs (association)",
+      `<p class="small">A robust pair is significant at the strict preset in A or B within and keeps its sign once income is removed: ${rp.total} pairs, ${rp.synergies} synergies, ${rp.tradeoffs} trade-offs, ${rp.mixed} mixed. Counts of such pairs per indicator:</p>
+      <div class="cols2"><div><table><thead><tr><th>Indicator (top 10, synergies)</th><th class="num">robust synergies</th><th class="num">pairs tested</th></tr></thead><tbody>${X.rank_syn.map((r) => rrow(r, "synergies")).join("")}</tbody></table>
+      <p class="small muted">Stable across settings (Spearman ρ vs primary ${rng(st("synergies"))}).</p></div>
+      <div><table><thead><tr><th>Indicator (all with any trade-off)</th><th class="num">robust trade-offs</th><th class="num">pairs tested</th></tr></thead><tbody>${X.rank_trade.map((r) => rrow(r, "tradeoffs")).join("")}</tbody></table>
+      <p class="small muted">Unstable across settings (ρ ${rng(st("tradeoffs"))}).</p></div></div>
+      <p class="small"><b>Read with care:</b> ${rp.mort_le_pairs} of the ${rp.total} pairs link near-duplicate mortality and life-expectancy series, which inflates the top of the synergy list.${X.collapsed ? ` With these series collapsed into one node: ${X.collapsed.syn} synergies and ${X.collapsed.trade} trade-offs; the other indicators' ranking is unchanged (Spearman ρ ${f2(X.collapsed.rho_syn)} for synergies, ${f2(X.collapsed.rho_trade)} for trade-offs), and the collapsed node ranks ${X.collapsed.group_rank_syn === 1 ? "first" : "#" + X.collapsed.group_rank_syn} (${X.collapsed.group_syn} synergies, ${X.collapsed.group_trade} trade-off${X.collapsed.group_trade === 1 ? "" : "s"}) [FD-68].` : ""} This is a count of associations. The specification (§15.4) does not support ranking where to intervene, and this list must not be read that way.</p>`,
+      "entry_points/indicator_ranking.csv, rank_stability.csv, robust_pairs_primary.csv, indicator_ranking_nearduplicates_collapsed.csv; FD-66, FD-68. Near-duplicate set: under-5, infant, neonatal and maternal mortality and life expectancy (Agent 6 rule)");
+    box.innerHTML = out;
+  })();
+  const rob = [...R.t14bB.map((r) => ["B", r]), ...R.t14bA.map((r) => ["A", r])];
+  $("#c_robust").innerHTML = `<h3>“Robust everywhere” in the South America example</h3>` + rob.map(([m, r]) => `<div class="small" style="padding:4px 0;border-bottom:1px solid var(--rule)">${m} · ${ser(r.node_a)} – ${ser(r.node_b)}${nd(r.node_a, r.node_b)}<br><span class="muted">world ${fmt(r.est_world)} · region ${fmt(r.estimate)} · ${r.sign_world > 0 ? "candidate synergy" : "candidate trade-off"}</span></div>`).join("") +
+    `<p class="small muted">An approximate class: the merged tables have no regional heterogeneity test yet (network_findings.md §11).</p>`;
+})();
+</script>
+</body>
+</html>

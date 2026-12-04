@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About</title>
+<link rel="stylesheet" href="v2.css">
+<style>
+  .prose { max-width: 820px; }
+  .prose p, .prose li { font-size: 14.5px; line-height: 1.6; }
+  .prose li { margin: 3px 0; }
+  .ph { font-size: 12px; border: 1px dashed var(--warn-ink); color: var(--warn-ink); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+  table.lic td, table.lic th { font-size: 13px; vertical-align: top; }
+  table.lic td:first-child { white-space: nowrap; font-weight: 600; }
+  .cite { border-left: 2px solid var(--rule-2); padding: 6px 12px; font-size: 13.5px; margin: 8px 0; }
+  .toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; margin: 8px 0 18px; }
+  .toc a { color: var(--ink-2); }
+  .touch { font-size: 14px; }
+  .coffee { display: inline-block; border: 1px solid var(--ink-2); border-radius: 4px; padding: 6px 14px; font-size: 14px; color: var(--ink); text-decoration: none; }
+  .coffee:hover, .coffee:focus-visible { background: var(--rule); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>About</h1>
+  <nav class="toc" aria-label="Sections">
+    <a href="#what">The project</a><a href="#who">Who made it</a><a href="#method">Method in brief</a><a href="#status">Status and labels</a>
+    <a href="#data">Data and licences</a><a href="#version">Version</a><a href="#touch">Get in touch</a>
+  </nav>
+  <section class="prose">
+    <p>Hej hej! This site maps how the indicators of the 17 Sustainable Development Goals move together across countries and over time: where progress on one goal tends to go with progress on another (<i>candidate synergies</i>), and where it tends to go with setbacks (<i>candidate trade-offs</i>).</p>
+
+    <h2 id="what">The project</h2>
+    <p>The site shows a nested, multilevel network of statistical associations between SDG indicators. The network is nested in two ways: by the goal hierarchy (goal → target → indicator → series) and by geography (world → income group or SDG region → country), with time windows and lags. Every link is an association: it says that two indicators <i>co-move</i>, or for design D that one <i>precedes</i> the other. No link says that changing one indicator would change another, and nothing here ranks where to act.</p>
+    <p>The analysis was built by one researcher working with a team of AI agents, each responsible for one stage (literature, data, exploratory analysis, network design, estimation, visualization). The researcher approved every consequential choice at fixed gates (see below).</p>
+
+    <h2 id="who">Who made it</h2>
+    <p>Jonathan Cohen, NODAL (<a href="https://nodalworks.se" target="_blank" rel="noopener">nodalworks.se</a>). A personal project.</p>
+
+    <h2 id="method">Method in brief</h2>
+    <p>Indicators come from the UN SDG Global Database and the World Bank, harmonised into a country × year × series panel, with each series given a direction (higher or lower is better) only where that is defensible. Four designs estimate links: A and B look at year-to-year changes within countries (B also conditions on other indicators); C estimates a conditional network within blocks of related series; D looks at ordering in time and at links through trade partners and neighbours. Each statistic is calibrated against a placebo that breaks the pairing between series, and the false discovery rate is controlled within each family of tests. Results are shown under three presets (loose, default, strict), with robustness checks for each. <a href="method.html">The Method tab explains each step with diagrams →</a></p>
+
+    <h2 id="status">Status and labels</h2>
+    <div id="gates"></div>
+    <ul>
+      <li><span class="flag warn">exploratory</span> marks analyses added after the registered run (Agent 5, FD-61 to FD-68). Each was declared before it was run, and none changes a registered number. They help interpret the registered results but carry less weight.</li>
+      <li><span class="flag warn">corrected (FD-64)</span> marks a value that was fixed after the merge; the label stays next to it.</li>
+      <li><b>Robust / significant / flagged</b> (line opacity) shows how much a link survives the strict preset or the time-lag ladder, or whether it carries a warning flag (owner decision VZ-1).</li>
+      <li><b>Design D is hypothesis-generating.</b> “Precedes” is timing, not causation, and no partner link is read as transmission through trade.</li>
+    </ul>
+
+    <h2 id="data">Data and licences</h2>
+    <table class="lic">
+      <thead><tr><th>Source</th><th>Used for</th><th>Licence and terms</th></tr></thead>
+      <tbody>
+        <tr><td>UN SDG Global Database</td><td>SDG indicator series (reporting type G); UN World aggregate; goal titles</td><td>Use confirmed by the UN (2026-12-04). Source: UN Global SDG Indicators Database, UN Statistics Division. Statistics shown are the author's own estimates.</td></tr>
+        <tr><td>World Bank WDI</td><td>Context and economic series; income groups (current classification)</td><td>CC BY 4.0</td></tr>
+        <tr><td>CEPII Gravity</td><td>Trade and contiguity weights for design D</td><td>Etalab Open Licence 2.0; attribution to CEPII (Conte, Cotterlaz and Mayer 2022)</td></tr>
+        <tr><td>Natural Earth</td><td>Map boundaries</td><td>Public domain</td></tr>
+        <tr><td>JRC KnowSDGs interlinkages database</td><td>Expert-map comparison (exploratory)</td><td>CC BY 4.0; re-coded for this comparison (changes indicated)</td></tr>
+        <tr><td>IGES SDG Interlinkages Tool V4.0</td><td>Expert-map comparison (exploratory)</td><td>Non-commercial use with credit to IGES</td></tr>
+        <tr><td>Official SDG icons and colours</td><td>Goal identity only (never sign or status)</td><td>Used whole and unaltered per the UN SDG logo and icon guidelines; no UN endorsement is implied. Use confirmed by the UN (2026-12-04).</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">Reference only, not fetched: OECD, Eurostat, SDSN. The goal-profile panel takes its idea from the SDSN SDG Index explorer, but uses none of its data, scores, thresholds or colours. Full source list: <span class="mono">01_data/docs/sources.md</span>.</p>
+
+    <h2 id="version">Version</h2>
+    <p id="ver"></p>
+
+    <h2 id="touch">Get in touch</h2>
+    <p>Comments, corrections and ideas for collaboration are welcome.</p>
+    <dl class="kv touch">
+      <dt>Email</dt><dd><a href="mailto:jonathan@nodal.se">jonathan@nodal.se</a></dd>
+      <dt>Website</dt><dd><a href="https://nodalworks.se" target="_blank" rel="noopener">nodalworks.se</a> (NODAL)</dd>
+      <dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/in/phd-cohen-urban-data/" target="_blank" rel="noopener">Jonathan Cohen - Urban Data</a></dd>
+    </dl>
+    <p><a class="coffee" href="https://www.buymeacoffee.com/RxCUuV5" target="_blank" rel="noopener">☕ Buy me a coffee</a></p>
+  </section>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/results.js"></script>
+<script src="data/icons.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, $, esc } = U;
+  U.chrome({ d: true });
+  const R = window.RESULTS || {}, B = R.build || {}, M = (V && V.meta) || {};
+  const gates = [["G0", "Orchestration plan", "approved 2026-11-06"], ["G1", "Data sources", "approved 2026-11-06"],
+    ["G2", "Network specification", `approved 2026-11-08 (spec ${esc(M.spec_version || "v1.1")})`], ["G3", "Visualization concept and stack", "approved 2026-12-04 (concept v2, Observable Framework)"],
+    ["G4", "Findings reviewed by the owner", "approved 2026-12-04"]];
+  $("#gates").innerHTML = `<p>The owner approves each stage at a gate before work that depends on it starts (status as recorded in the project's CLAUDE.md):</p><table class="lic"><tbody>` +
+    gates.map(([g, t, s]) => `<tr><td>${g}</td><td>${t}</td><td>${s}</td></tr>`).join("") + `</tbody></table>`;
+  $("#ver").innerHTML = `Concept v2 · git commit <span class="mono">${esc(B.commit || "–")}</span> (${esc(B.commit_date || "–")})${B.dirty ? " plus uncommitted changes in 05_visualization" : ""} · page data built ${esc(B.built || "–")} · analysis run <span class="mono">${esc(R.run_id || M.run_id || "–")}</span> · config ${esc(M.config_hash || "–")} · spec ${esc(M.spec_version || "–")}.`;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geography comparison</title>
+<link rel="stylesheet" href="v2.css">
+<style>
+  .multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 28px 24px; }
+  .mult h4 { font-size: 13px; font-weight: 600; margin: 0; }
+  .mult p { font-size: 11px; color: var(--ink-2); margin: 0 0 4px; min-height: 30px; }
+  .forest td.bar { width: 320px; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>Places compared: income groups, regions, subregions</h1>
+  <p class="subtitle" id="sub"></p>
+  <div class="controls" id="ctl"></div>
+  <div class="legend" id="leg"></div>
+  <div class="multiples" id="mult"></div>
+  <h2>One series pair across places</h2>
+  <p class="small muted">The same pair, estimated separately in each stratum on a shared −1…+1 axis. Filled dot = significant after FDR in that stratum; hollow = estimated, not significant. Rows that could not be estimated keep their place, with the reason. This is the Q2 view: does an association hold, flip or vanish across places?</p>
+  <div class="controls" id="ctl2"></div>
+  <div id="forest"></div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, $, esc, fmt, fmtq, int } = U;
+  U.chrome();
+  const st = U.state({ lens: "A", group: "income", preset: "default", goal: "", pair: "" });
+  $("main").insertBefore(U.caveat("Each small network counts significant series pairs between goals in one stratum. Strata differ in countries, series coverage and power, so a missing line can mean “not detected here” rather than “absent”. Shaded panels could not be estimated under the preset, and are never shown as “no synergies or trade-offs”."), $("#ctl"));
+
+  function strata() {
+    const geo = V.geo[st.lens] || [];
+    const pick = (lvl) => geo.filter((g) => g[0] === lvl).map((g) => g[1]).sort();
+    if (st.group === "income") return ["WLD", ...["LIC", "LMC", "UMC", "HIC"].filter((g) => geo.some((x) => x[1] === g))];
+    if (st.group === "region") return ["WLD", ...pick("region")];
+    return ["WLD", ...pick("subregion")];
+  }
+
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    c.append(
+      U.seg("Design", [["A", "A · within Δ"], ["B", "B · within Δ | M1"]], st.lens, (v) => { st.lens = v; st.pair = ""; controls(); draw(); }),
+      U.seg("Places", [["income", "income groups"], ["region", "SDG regions"], ["subregion", "subregions"]], st.group, (v) => { st.group = v; draw(); }),
+      U.seg("Preset", U.PRESETS.map((p) => [p, p]), st.preset, (v) => { st.preset = v; draw(); }),
+      U.select("Focus goal", [["", "all goals"], ...V.goals.map((g) => [String(g.g), `SDG ${g.g} · ${g.name}`])], st.goal, (v) => { st.goal = v; draw(); }));
+    const pairs = new Map();
+    (V.forest[st.lens] || []).forEach((r) => { if (r[2] === "WLD" && r[3] === "default" && r[9]) pairs.set(r[0] + "-" + r[1], r); });
+    const opts = [...pairs.values()].sort((a, b) => Math.abs(b[4]) - Math.abs(a[4]))
+      .map((r) => [r[0] + "-" + r[1], `${fmt(r[4])} · ${U.nodeLabel(r[0])} ↔ ${U.nodeLabel(r[1])}`]);
+    if (!st.pair && opts.length) st.pair = opts[0][0];
+    const c2 = $("#ctl2"); c2.innerHTML = "";
+    c2.append(U.select("Pair (significant at World, default; sorted by |estimate|)", opts, st.pair, (v) => { st.pair = v; forest(); }));
+    c2.querySelector("select").style.maxWidth = "760px";
+  }
+
+  function mini(geo, hover) {
+    const S = 230, cx = S / 2, cy = S / 2 + 4, R = 82;
+    const pos = (g) => { const a = -Math.PI / 2 + (2 * Math.PI * (g - 1)) / 17; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+    const cnt = V.counts[`${st.lens}|${geo}|${st.preset}`] || {};
+    const note = U.stratumNote(st.lens, geo, st.preset);
+    const box = h("div", { class: "mult" });
+    box.append(h("h4", {}, U.geoName(geo)));
+    box.append(h("p", {}, note ? "" : `${int(cnt.disc ?? cnt.sig)} significant of ${int(cnt.m ?? cnt.est)} tested · ≈${cnt.efd ?? "–"} expected false · ${int((cnt.rows || 0) - (cnt.est || 0))} not estimable`));
+    const svg = U.s("svg", { viewBox: `0 0 ${S} ${S}`, role: "img", "aria-label": `${U.geoName(geo)} goal network` });
+    box.append(svg);
+    if (note) {
+      U.s("rect", { x: 10, y: 14, width: S - 20, height: S - 24, rx: 4, class: "na-box" }, svg);
+      const fo = U.s("foreignObject", { x: 22, y: 70, width: S - 44, height: 100 }, svg);
+      fo.innerHTML = `<div xmlns="http://www.w3.org/1999/xhtml" style="font-size:11px;color:var(--ink-2);text-align:center">${esc(note)}</div>`;
+      return box;
+    }
+    const ACC = U.goalPairAcc(st.lens, geo, st.preset);
+    const cnt2 = (a, b, sg) => ((ACC[Math.min(a, b) + "-" + Math.max(a, b)] || {})[sg] || { n: 0, op: 0 });
+    const rows = (V.goal_agg[`${st.lens}|${geo}|${st.preset}`] || []).map((r) => [+r[0], +r[1], r[2], r[3], cnt2(+r[0], +r[1], 1).n, cnt2(+r[0], +r[1], -1).n]).filter((r) => r[0] >= 1 && r[1] >= 1 && r[0] !== r[1]);
+    const fg = +st.goal;
+    rows.forEach(([a, b, k, m, np, nn]) => {
+      if (fg && a !== fg && b !== fg) return;
+      [[1, np], [-1, nn]].forEach(([sg, n]) => {
+        if (!n) return;
+        const [x1, y1] = pos(a), [x2, y2] = pos(b);
+        const p = U.s("path", { d: U.curve(x1, y1, x2, y2, sg > 0 ? 0.16 : -0.16), fill: "none", stroke: U.signColor(sg), "stroke-dasharray": sg < 0 ? "3.5 2.5" : null,
+          "stroke-width": (0.45 + 0.4 * Math.sqrt(n)).toFixed(2), opacity: (cnt2(a, b, sg).op / n).toFixed(2), "data-op": (cnt2(a, b, sg).op / n).toFixed(2), "data-a": a, "data-b": b }, svg);
+        p.addEventListener("mousemove", (e) => U.tip(e, `${esc(U.geoName(geo))}: ${U.gchip(a)} ${U.gchip(b)} <b>${n}</b> ${sg > 0 ? "positive" : "negative"} pairs · ${k}/${m} estimable`));
+        p.addEventListener("mouseleave", (e) => U.tip(e));
+      });
+    });
+    for (let g = 1; g <= 17; g++) {
+      const [x, y] = pos(g);
+      U.goalGlyph(svg, g, x, y, 15, { selected: fg === g });
+      const hit = U.s("circle", { cx: x, cy: y, r: 9, fill: "transparent", style: "cursor:pointer" }, svg);
+      hit.addEventListener("click", () => { st.goal = fg === g ? "" : String(g); controls(); draw(); });
+      hit.addEventListener("mouseenter", () => hover(g));
+      hit.addEventListener("mouseleave", () => hover(0));
+    }
+    return box;
+  }
+
+  function draw() {
+    st.save();
+    $("#sub").innerHTML = `Goal × goal per stratum · ${esc(U.LENS[st.lens].long)} · preset <b>${st.preset}</b> · same goal positions in every panel`;
+    $("#leg").innerHTML = U.legendSign() + U.legendRob() + `<span class="k">Width = number of significant series pairs. Hover a goal to highlight it in every panel; click to focus.</span>`;
+    const m = $("#mult"); m.innerHTML = "";
+    const hover = (g) => m.querySelectorAll("path[data-a]").forEach((p) => p.setAttribute("opacity", !g || +p.dataset.a === g || +p.dataset.b === g ? p.dataset.op : 0.05));
+    strata().forEach((g) => m.append(mini(g, hover)));
+    forest();
+  }
+
+  function forest() {
+    st.save();
+    const [a, b] = st.pair.split("-").map(Number);
+    const box = $("#forest");
+    if (Number.isNaN(a)) { box.innerHTML = `<p class="empty">No pair.</p>`; return; }
+    const R = (V.forest[st.lens] || []).filter((r) => r[0] === a && r[1] === b && r[3] === st.preset);
+    const order = (g) => g === "WLD" ? 0 : ["LIC", "LMC", "UMC", "HIC"].includes(g) ? 1 : (V.geo[st.lens].find((x) => x[1] === g) || [])[0] === "region" ? 2 : 3;
+    const allGeo = (V.geo[st.lens] || []).map((x) => x[1]).sort((x, y) => order(x) - order(y) || ["LIC", "LMC", "UMC", "HIC"].indexOf(x) - ["LIC", "LMC", "UMC", "HIC"].indexOf(y) || x.localeCompare(y));
+    const W = 320;
+    const rows = allGeo.map((g) => {
+      const r = R.find((x) => x[2] === g);
+      const note = U.stratumNote(st.lens, g, st.preset);
+      let cell, num = "", n = "";
+      if (note) cell = `<span class="small muted">${esc(note)}</span>`;
+      else if (!r) cell = `<span class="small muted">pair not in this stratum's node set (no overlap under any preset)</span>`;
+      else if (r[10] !== "estimated") cell = `<span class="small muted">${esc(r[10].replace(/_/g, " "))}</span>`;
+      else { cell = U.forestSvg(r[4], r[5], r[6], { w: W, h: 14, sig: r[9] }); num = `${fmt(r[4])} [${fmt(r[5])}, ${fmt(r[6])}]`; n = `${r[7]}`; }
+      const lvl = order(g);
+      return `<tr><td style="padding-left:${lvl * 12 + 6}px">${esc(U.geoName(g))}</td><td class="bar">${cell}</td><td class="num small">${num}</td><td class="num">${n}</td><td class="num small">${r && r[10] === "estimated" ? fmtq(r[8]) : ""}</td></tr>`;
+    }).join("");
+    box.innerHTML = `<p class="small">${U.gchip(V.nodes[a].g)} <b>${esc(U.nodeLabel(a))}</b> ${U.nodeMeta(a)}<br>${U.gchip(V.nodes[b].g)} <b>${esc(U.nodeLabel(b))}</b> ${U.nodeMeta(b)}</p>
+      <table class="forest"><thead><tr><th>Stratum</th><th>estimate and 95% CI, axis −1 … 0 … +1</th><th class="num">estimate</th><th class="num">countries</th><th class="num">q</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="small muted">${esc(U.LENS[st.lens].wording)}. Preset ${st.preset}. q is within each stratum's own test family.</p>`;
+  }
+
+  controls();
+  draw();
+})();
+</script>
+</body>
+</html>
