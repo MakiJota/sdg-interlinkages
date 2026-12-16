@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goal matrix · SDG interlinkages</title>
+<link rel="stylesheet" href="v2.css">
+<style>
+  .crumbs { font-size: 13px; margin: 0 0 6px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .crumbs button { font: inherit; background: none; border: 0; padding: 0; color: var(--ink); text-decoration: underline; cursor: pointer; }
+  #mwrap { overflow-x: auto; }
+  #mwrap svg { max-width: none; }
+  #mwrap svg:focus { outline: 1px dotted var(--ink-3); outline-offset: 4px; }
+  .cellinfo { font-size: 12.5px; color: var(--ink-2); min-height: 18px; margin: 6px 0 0; }
+  .lbl { font-size: 11px; fill: var(--ink-2); }
+  .pd td { font-size: 12.5px; padding: 3px 6px 3px 0; vertical-align: middle; }
+</style>
+</head>
+<body>
+<!-- Data: V2.goal_agg (pairs tested per goal pair), V2.net (links found, robustness tiers) and data/compare.js
+     (every tested pair, standard data rule; built by build_compare_data.py). Owner request 2026-12-16. -->
+<main class="wrap">
+  <h1>Goal matrix</h1>
+  <div id="intro"></div>
+  <p class="subtitle" id="sub"></p>
+  <div class="controls" id="ctl"></div>
+  <div class="legend" id="leg"></div>
+  <div class="grid2">
+    <div>
+      <div class="crumbs" id="crumbs"></div>
+      <div id="mwrap"></div>
+      <p class="cellinfo" id="cellinfo" aria-live="polite"></p>
+      <p class="small muted">Keyboard: click or Tab into the matrix, move with the arrow keys, Enter to open a cell, Escape to go back to all goals.</p>
+      <details><summary>Show the same information as a table</summary><div id="tbl" style="max-height:480px;overflow:auto"></div></details>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/compare.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, s, $, esc, fmt, int } = U;
+  U.chrome();
+  const C = window.CMP;
+  const st = U.state({ mode: "one", lens: "A", geo: "WLD", preset: "default", yv: "y", ga: "", gb: "", pair: "" });
+  const SO = U.strictOnly();
+  const CMPGEOS = C ? ["WLD", ...C.geos.income, ...C.geos.region] : ["WLD"];
+  const MODES = { one: "One way of looking", q1: "Changes vs levels", q2: "Within vs between countries" };
+  const XY = {
+    q1: ["yearly changes", "levels"],
+    q2: ["within countries", "between countries"],
+  };
+  const lensOf = () => (st.mode === "q1" ? "A" : st.mode === "q2" ? "B" : st.lens);
+  const cmpOf = (lens) => (lens === "A" ? "q1" : "q2");
+  $("main").insertBefore(U.caveat("Each cell summarises many indicator pairs, one indicator from each goal. Colour shows whether more of them move together or apart; it is a count of associations, not an effect of one goal on another."), $("#ctl"));
+
+  // ---------- compare.js lookups ----------
+  const pmap = {};
+  const pairIndex = (q, geo) => {
+    const k = q + "|" + geo;
+    if (!pmap[k]) {
+      const P = C && C[q] && C[q][geo], m = new Map();
+      if (P) P.a.forEach((a, i) => { m.set(a + "-" + P.b[i], i); m.set(P.b[i] + "-" + a, i); });
+      pmap[k] = m;
+    }
+    return pmap[k];
+  };
+  const SIG = { x: [1, 4], y: [2, 8], yi: [16, 32] };
+  const isSig = (f, which) => (f & SIG[which][SO ? 1 : 0]) !== 0;
+  const yKey = () => (st.mode === "q2" ? st.yv : "y");
+
+  // ---------- goal-level cells ----------
+  function goalCells() {
+    const cells = {};
+    const get = (a, b) => { const k = Math.min(a, b) + "-" + Math.max(a, b); return (cells[k] = cells[k] || { k: 0, m: 0, xp: 0, xn: 0, yk: 0, yp: 0, yn: 0, t: [0, 0, 0] }); };
+    if (st.mode === "one") {
+      for (const r of V.goal_agg[`${st.lens}|${st.geo}|${st.preset}`] || []) {
+        const a = +r[0], b = +r[1];
+        if (!(a >= 1 && b >= 1)) continue;
+        const c = get(a, b); c.k = r[2]; c.m = r[3];
+      }
+      const acc = U.goalPairAcc(st.lens, st.geo, st.preset);
+      for (const [k, v] of Object.entries(acc)) {
+        const [a, b] = k.split("-").map(Number), c = get(a, b);
+        if (v[1]) { c.xp = v[1].n; v[1].t.forEach((n, i) => (c.t[i] += n)); }
+        if (v[-1]) { c.xn = v[-1].n; v[-1].t.forEach((n, i) => (c.t[i] += n)); }
+      }
+    } else {
+      const P = C[st.mode][st.geo], yk = yKey();
+      if (!P) return cells;
+      for (let i = 0; i < P.a.length; i++) {
+        const a = V.nodes[P.a[i]].g, b = V.nodes[P.b[i]].g;
+        if (!(a >= 1 && b >= 1)) continue;
+        const c = get(a, b), f = P.f[i];
+        c.k++;
+        if (isSig(f, "x")) P.x[i] > 0 ? c.xp++ : c.xn++;
+        const y = P[yk][i];
+        if (y != null) { c.yk++; if (isSig(f, yk)) y > 0 ? c.yp++ : c.yn++; }
+      }
+    }
+    return cells;
+  }
+  const net = (p, n, k) => (k ? (p - n) / k : null);
+
+  // ---------- controls ----------
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    const geoOpts = st.mode === "one" ? U.geoOptions(st.lens) : CMPGEOS.map((g) => [g, (C.geos.income.includes(g) ? "Income group · " : g === "WLD" ? "" : "Region · ") + U.geoName(g)]);
+    if (!geoOpts.some((o) => o[0] === st.geo)) st.geo = "WLD";
+    c.append(U.seg("Show", Object.entries(MODES), st.mode, (v) => { st.mode = v; st.ga = st.gb = st.pair = ""; controls(); draw(); }));
+    if (st.mode === "one") c.append(U.seg("How we look", [["A", "Within countries"], ["B", "Allowing for the economy"]], st.lens, (v) => { st.lens = v; st.pair = ""; controls(); draw(); }));
+    if (st.mode === "q2") c.append(U.seg("Between countries", [["y", "as measured"], ["yi", "allowing for income per head"]], st.yv, (v) => { st.yv = v; draw(); }));
+    c.append(U.select("Countries", geoOpts, st.geo, (v) => { st.geo = v; draw(); }));
+    if (st.mode === "one") c.append(U.seg("Data rule", U.presetOpts(), st.preset, (v) => { st.preset = v; draw(); }));
+  }
+
+  // ---------- drawing helpers ----------
+  function defs(svg) {
+    const d = s("defs", {}, svg);
+    const p = s("pattern", { id: "hneg", width: 4, height: 4, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, d);
+    s("rect", { width: 4, height: 4, fill: "var(--neg)" }, p);
+    s("line", { x1: 0, y1: 0, x2: 0, y2: 4, stroke: "var(--surface)", "stroke-width": 1.1 }, p);
+  }
+  const fillOf = (v) => (v > 0 ? "var(--pos)" : "url(#hneg)");
+  // value cell: full square, or one triangle of it (half = "ul" | "lr"); state: "sig" | "ns" | "none"
+  function shape(g, x, y, sz, half, val, state, op) {
+    if (state === "none") return;
+    const pts = half === "ul" ? `${x},${y} ${x + sz},${y} ${x},${y + sz}` : half === "lr" ? `${x + sz},${y} ${x + sz},${y + sz} ${x},${y + sz}` : null;
+    const a = state === "sig" ? { fill: fillOf(val), opacity: op } : { fill: "none", stroke: "var(--rule-2)", "stroke-width": 0.8 };
+    if (pts) s("polygon", Object.assign({ points: pts }, a), g);
+    else s("rect", Object.assign({ x: state === "sig" ? x : x + 0.5, y: state === "sig" ? y : y + 0.5, width: state === "sig" ? sz : sz - 1, height: state === "sig" ? sz : sz - 1 }, a), g);
+  }
+
+  let cellsList = [], focus = [0, 0], drill = null;
+  function draw() {
+    st.save();
+    const lens = lensOf();
+    drill = st.ga && st.gb ? [+st.ga, +st.gb] : null;
+    const geoTxt = esc(U.geoName(st.geo));
+    $("#sub").innerHTML = `<b>${geoTxt}</b> · ` + (st.mode === "one" ? `${esc(U.LENS[st.lens].short)} · ${U.presetName(st.preset)} data rule` :
+      `${MODES[st.mode]}: upper-left half = ${XY[st.mode][0]}, lower-right half = ${XY[st.mode][1]}${st.mode === "q2" && st.yv === "yi" ? " (allowing for income per head)" : ""} · standard data rule`) +
+      (SO ? " · most robust links only" : "");
+    legend();
+    const cr = $("#crumbs"); cr.innerHTML = "";
+    cr.append(h("button", { type: "button", onclick: () => { st.ga = st.gb = st.pair = ""; draw(); } }, "All goals"));
+    if (drill) cr.append(` › Goal ${drill[0]} × Goal ${drill[1]}`);
+    if (drill) indicatorMatrix(lens); else goalMatrix();
+    if (!st.pair) panelIntro();
+  }
+
+  function legend() {
+    const sq = (inner) => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${inner}</svg>`;
+    const pat = `<defs><pattern id="lgh" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="var(--neg)"/><line x1="0" y1="0" x2="0" y2="4" stroke="var(--surface)" stroke-width="1.1"/></pattern></defs>`;
+    let t = `<span class="k">${sq('<rect x="1" y="1" width="12" height="12" fill="var(--pos)"/>')}more pairs move together (solid blue)</span>` +
+      `<span class="k">${sq(pat + '<rect x="1" y="1" width="12" height="12" fill="url(#lgh)"/>')}more pairs move apart (hatched red)</span>` +
+      `<span class="k">${sq('<rect x="1.5" y="1.5" width="11" height="11" fill="none" stroke="var(--rule-2)"/>')}tested, no link found</span>` +
+      `<span class="k">${sq('<line x1="2" y1="12" x2="12" y2="2" stroke="var(--na)"/>')}not enough data</span>`;
+    if (!drill) t += `<span class="k">stronger shade = larger share of pairs linked · smaller square = fewer pairs with enough data</span>`;
+    else if (st.mode === "one") t += U.ROB.label.map((x, i) => `<span class="k">${sq(`<rect x="1" y="1" width="12" height="12" fill="var(--ink)" opacity="${U.ROB.op[i]}"/>`)}${x}</span>`).join("");
+    if (st.mode !== "one") t += `<span class="k">${sq('<polygon points="1,1 13,1 1,13" fill="var(--ink-3)"/>')}${XY[st.mode][0]}</span><span class="k">${sq('<polygon points="13,1 13,13 1,13" fill="var(--ink-3)"/>')}${XY[st.mode][1]}</span>` +
+      `<span class="k">${sq('<rect x="1" y="1" width="12" height="12" fill="none" stroke="var(--ink)" stroke-width="1.5"/>')}the two halves disagree in direction</span>`;
+    $("#leg").innerHTML = t;
+  }
+
+  // ---------- goal x goal ----------
+  function goalMatrix() {
+    const cells = goalCells(), G = Array.from({ length: 17 }, (_, i) => i + 1);
+    const vals = [];
+    for (const c of Object.values(cells)) { const v1 = net(c.xp, c.xn, c.k), v2 = net(c.yp, c.yn, c.yk); if (v1 != null) vals.push(Math.abs(v1)); if (st.mode !== "one" && v2 != null) vals.push(Math.abs(v2)); }
+    const vmax = Math.max(0.02, ...vals);
+    const lab = 26, cell = 30, pad = 4, W = lab + 17 * cell + pad, H = W;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, style: `width:100%;max-width:${W * 1.15}px`, tabindex: 0, role: "grid", "aria-label": "Goal by goal matrix. Arrow keys move between cells, Enter opens one." });
+    defs(svg);
+    G.forEach((g, i) => { U.goalGlyph(svg, g, lab + i * cell + cell / 2, lab / 2, 20); U.goalGlyph(svg, g, lab / 2, lab + i * cell + cell / 2, 20); });
+    cellsList = [];
+    const rows = [];
+    G.forEach((ga, i) => G.forEach((gb, j) => {
+      const c = cells[Math.min(ga, gb) + "-" + Math.max(ga, gb)], x0 = lab + j * cell, y0 = lab + i * cell;
+      const g = s("g", {}, svg);
+      s("rect", { x: x0 + 1, y: y0 + 1, width: cell - 2, height: cell - 2, fill: "var(--panel)" }, g);
+      if (!c || !c.k) {
+        s("line", { x1: x0 + 8, y1: y0 + cell - 8, x2: x0 + cell - 8, y2: y0 + 8, stroke: "var(--na)", "stroke-width": 1 }, g);
+      } else {
+        const frac = st.mode === "one" ? (c.m ? c.k / c.m : 1) : 1;
+        const sz = (cell - 4) * (0.4 + 0.6 * Math.sqrt(frac)), x = x0 + (cell - sz) / 2, y = y0 + (cell - sz) / 2;
+        const v1 = net(c.xp, c.xn, c.k), v2 = net(c.yp, c.yn, c.yk);
+        const one = (v, half) => shape(g, x, y, sz, half, v, v == null ? "none" : v === 0 ? "ns" : "sig", (0.18 + 0.82 * Math.min(1, Math.abs(v) / vmax)).toFixed(2));
+        if (st.mode === "one") one(v1, null);
+        else {
+          one(v1, "ul"); one(v2, "lr");
+          s("line", { x1: x + sz, y1: y, x2: x, y2: y + sz, stroke: "var(--surface)", "stroke-width": 1.2 }, g);
+          if (v1 && v2 && Math.sign(v1) !== Math.sign(v2)) s("rect", { x: x0 + 1.5, y: y0 + 1.5, width: cell - 3, height: cell - 3, fill: "none", stroke: "var(--ink)", "stroke-width": 1.3 }, g);
+        }
+        if (st.mode === "one" && v1 && cell >= 24 && sz >= 14) { const t = s("text", { x: x0 + cell / 2, y: y0 + cell / 2 + 4, "text-anchor": "middle", style: `font-size:11px;font-weight:700;fill:${Math.abs(v1) / vmax > 0.5 ? "#fff" : "var(--ink)"};pointer-events:none` }, g); t.textContent = v1 > 0 ? "+" : "−"; }
+      }
+      const info = () => goalInfo(ga, gb, c);
+      const hit = s("rect", { x: x0, y: y0, width: cell, height: cell, fill: "transparent", style: "cursor:pointer" }, g);
+      hit.addEventListener("mousemove", (e) => U.tip(e, info()));
+      hit.addEventListener("mouseleave", (e) => U.tip(e));
+      hit.addEventListener("click", () => openGoal(ga, gb));
+      cellsList.push({ i, j, x0, y0, info, open: () => openGoal(ga, gb) });
+      if (j > i || (j === i)) { if (c && c.k) rows.push([ga, gb, c]); }
+    }));
+    keyboard(svg, 17, 17, cell, lab, lab);
+    $("#mwrap").innerHTML = ""; $("#mwrap").append(svg);
+    // table
+    const yl = st.mode === "one" ? "" : XY[st.mode][1];
+    $("#tbl").innerHTML = `<table><thead><tr><th>Goals</th><th class="num">pairs tested</th>${st.mode === "one" ? '<th class="num">with enough data, of all</th>' : ""}<th class="num">together</th><th class="num">apart</th>` +
+      (st.mode === "one" ? "" : `<th class="num">${esc(yl)}: together</th><th class="num">${esc(yl)}: apart</th>`) + `</tr></thead><tbody>` +
+      rows.map(([a, b, c]) => `<tr><td>${U.gchip(a)} ${U.gchip(b)}</td><td class="num">${int(c.k)}</td>${st.mode === "one" ? `<td class="num">${c.m ? Math.round((100 * c.k) / c.m) + "%" : "–"}</td>` : ""}<td class="num">${c.xp}</td><td class="num">${c.xn}</td>` +
+        (st.mode === "one" ? "" : `<td class="num">${c.yp}</td><td class="num">${c.yn}</td>`) + `</tr>`).join("") + `</tbody></table>`;
+  }
+  function goalInfo(ga, gb, c) {
+    const head = `${U.gchip(ga)} <b>${esc(U.goal(ga).name)}</b> × ${U.gchip(gb)} <b>${esc(U.goal(gb).name)}</b>`;
+    if (!c || !c.k) return head + "<br>No indicator pairs with enough data.";
+    const pc = (p, n, k) => `${p} move together, ${n} apart, of ${int(k)} pairs tested`;
+    if (st.mode === "one") return head + `<br>${pc(c.xp, c.xn, c.k)}${c.m ? ` (${int(c.m)} possible pairs; the rest lack data)` : ""}<br><span class="muted">Click to see the indicators.</span>`;
+    return head + `<br>${XY[st.mode][0]}: ${pc(c.xp, c.xn, c.k)}<br>${XY[st.mode][1]}: ${pc(c.yp, c.yn, c.yk)}<br><span class="muted">Click to see the indicators.</span>`;
+  }
+  function openGoal(ga, gb) { st.ga = String(ga); st.gb = String(gb); st.pair = ""; focus = [0, 0]; draw(); const sv = $("#mwrap svg"); if (sv && document.activeElement && document.activeElement.tagName === "svg") sv.focus(); }
+
+  // ---------- indicator x indicator ----------
+  function indicatorMatrix(lens) {
+    const inKey = lens === "A" ? "in_A" : "in_B";
+    const nodesOf = (g) => V.nodes.map((n, i) => [n, i]).filter(([n]) => n.g === g && n.in.includes(inKey)).map(([, i]) => i);
+    const R = nodesOf(drill[0]), Cc = nodesOf(drill[1]);
+    const q = st.mode === "one" ? cmpOf(lens) : st.mode;
+    const preset = st.mode === "one" ? st.preset : "default";
+    const PI = C && CMPGEOS.includes(st.geo) && preset === "default" ? pairIndex(q, st.geo) : null;
+    const P = PI ? C[q][st.geo] : null;
+    const E = new Map(), S = U.strictSet(lens, st.geo);
+    if (st.mode === "one") for (const e of V.net[`${lens}|${st.geo}|${preset}`] || []) {
+      if (SO && preset !== "strict" && !S.has(e[0] + "-" + e[1])) continue;
+      E.set(e[0] + "-" + e[1], e); E.set(e[1] + "-" + e[0], e);
+    }
+    const labW = 190, top = 150, cell = Math.max(11, Math.min(22, Math.floor(640 / Math.max(R.length, Cc.length, 1))));
+    const W = labW + Cc.length * cell + 6, H = top + R.length * cell + 6;
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, width: W, height: H, tabindex: 0, role: "grid", "aria-label": `Indicators of goal ${drill[0]} by goal ${drill[1]}` });
+    defs(svg);
+    Cc.forEach((n, j) => { const x = labW + j * cell + cell / 2 + 3; const t = s("text", { x, y: top - 6, transform: `rotate(-55 ${x} ${top - 6})`, class: "lbl" }, svg); t.textContent = U.nodeLabel(n, 30); s("title", {}, t).textContent = U.nodeTitle(n); });
+    R.forEach((n, i) => { const t = s("text", { x: labW - 6, y: top + i * cell + cell / 2 + 4, "text-anchor": "end", class: "lbl" }, svg); t.textContent = U.nodeLabel(n, 32); s("title", {}, t).textContent = U.nodeTitle(n); });
+    cellsList = [];
+    let nFound = 0, nTested = 0;
+    R.forEach((a, i) => Cc.forEach((b, j) => {
+      const x = labW + j * cell, y = top + i * cell, g = s("g", {}, svg), sz = cell - 2;
+      if (a === b) { s("rect", { x: x + 1, y: y + 1, width: sz, height: sz, fill: "var(--panel)" }, g); return; }
+      const k = P ? PI.get(a + "-" + b) : undefined;
+      let st1 = null;
+      if (st.mode === "one") {
+        const e = E.get(a + "-" + b);
+        if (e) { nFound++; nTested++; const t = U.edgeTier(lens, st.geo, e); shape(g, x + 1, y + 1, sz, null, e[7], "sig", U.ROB.op[t]); st1 = { e, t }; }
+        else if (k !== undefined) { nTested++; shape(g, x + 1, y + 1, sz, null, 0, "ns"); }
+        else if (P) s("line", { x1: x + 4, y1: y + cell - 4, x2: x + cell - 4, y2: y + 4, stroke: "var(--na)", "stroke-width": 0.8 }, g);
+      } else if (k !== undefined) {
+        nTested++;
+        const f = P.f[k], xv = P.x[k], yv = P[yKey()][k];
+        const sx = isSig(f, "x"), sy = yv != null && isSig(f, yKey());
+        if (sx || sy) nFound++;
+        shape(g, x + 1, y + 1, sz, "ul", xv, sx ? "sig" : "ns", 0.9);
+        shape(g, x + 1, y + 1, sz, "lr", yv, yv == null ? "none" : sy ? "sig" : "ns", 0.9);
+        if (sx && sy && Math.sign(xv) !== Math.sign(yv)) s("rect", { x: x + 0.5, y: y + 0.5, width: cell - 1, height: cell - 1, fill: "none", stroke: "var(--ink)", "stroke-width": 1.3 }, g);
+      } else s("line", { x1: x + 4, y1: y + cell - 4, x2: x + cell - 4, y2: y + 4, stroke: "var(--na)", "stroke-width": 0.8 }, g);
+      const info = () => pairInfo(a, b, st1, k, P);
+      const hit = s("rect", { x, y, width: cell, height: cell, fill: "transparent", style: "cursor:pointer" }, g);
+      hit.addEventListener("mousemove", (ev) => U.tip(ev, info()));
+      hit.addEventListener("mouseleave", (ev) => U.tip(ev));
+      hit.addEventListener("click", () => openPair(a, b));
+      cellsList.push({ i, j, x0: x, y0: y, info, open: () => openPair(a, b) });
+    }));
+    keyboard(svg, R.length, Cc.length, cell, labW, top);
+    $("#mwrap").innerHTML = "";
+    $("#mwrap").append(h("p", { class: "small" }, `${R.length} × ${Cc.length} indicators · ${int(nFound)} pairs linked` + (P ? ` among ${int(nTested)} tested` : "") +
+      (!P && st.mode === "one" ? ". Pairs tested without a link are only marked for the standard data rule and for the world, income groups and regions." : ".")), svg);
+    const trs = [];
+    R.forEach((a) => Cc.forEach((b) => { if (a >= b && drill[0] === drill[1]) return; const k = P ? PI.get(a + "-" + b) : undefined; const e = E.get(a + "-" + b);
+      if (st.mode === "one" ? (e || k !== undefined) : k !== undefined) trs.push(`<tr><td class="small">${esc(U.nodeLabel(a))} – ${esc(U.nodeLabel(b))}</td><td class="num">${e ? fmt(e[2]) : k !== undefined ? fmt(P.x[k] / 100) : "–"}</td><td class="small">${e ? (e[7] > 0 ? "move together" : "move apart") + " · " + U.ROB.short[U.edgeTier(lens, st.geo, e)] : st.mode === "one" ? "tested, no link" : ((isSig(P.f[k], "x") ? "linked" : "no link") + " / " + XY[st.mode][1] + ": " + (P[yKey()][k] == null ? "not tested" : isSig(P.f[k], yKey()) ? "linked " + fmt(P[yKey()][k] / 100) : "no link"))}</td></tr>`); }));
+    $("#tbl").innerHTML = `<table><thead><tr><th>Indicator pair</th><th class="num">strength${st.mode === "one" ? "" : " (" + XY[st.mode][0] + ")"}</th><th>status</th></tr></thead><tbody>${trs.join("")}</tbody></table>`;
+  }
+  function pairInfo(a, b, s1, k, P) {
+    let t = `${U.gchip(V.nodes[a].g)} <b>${esc(U.nodeLabel(a))}</b><br>${U.gchip(V.nodes[b].g)} <b>${esc(U.nodeLabel(b))}</b><br>`;
+    if (st.mode === "one") {
+      if (s1) t += `${s1.e[7] > 0 ? "move together" : "move apart"}: strength ${fmt(s1.e[2])} (likely range ${fmt(s1.e[3])} to ${fmt(s1.e[4])}) · ${s1.e[5]} countries · ${U.ROB.short[s1.t]}`;
+      else if (k !== undefined) t += `tested, no link found (strength ${fmt(P.x[k] / 100)})`;
+      else t += P ? "not enough data to test" : "no link found under this rule";
+    } else if (k !== undefined) {
+      const yv = P[yKey()][k];
+      t += `${XY[st.mode][0]}: ${fmt(P.x[k] / 100)} ${isSig(P.f[k], "x") ? "(linked)" : "(no link)"}<br>${XY[st.mode][1]}: ${yv == null ? "not tested" : fmt(yv / 100) + (isSig(P.f[k], yKey()) ? " (linked)" : " (no link)")}`;
+    } else t += "not enough data to test";
+    return t + `<br><span class="muted">Click for this pair in every group.</span>`;
+  }
+
+  // ---------- keyboard ----------
+  function keyboard(svg, nr, nc, cell, ox, oy) {
+    const ring = s("rect", { width: cell, height: cell, fill: "none", stroke: "var(--focus, var(--ink))", "stroke-width": 2, visibility: "hidden", "pointer-events": "none" }, svg);
+    const show = () => {
+      const c = cellsList.find((c) => c.i === focus[0] && c.j === focus[1]);
+      if (!c) return;
+      ring.setAttribute("x", c.x0); ring.setAttribute("y", c.y0); ring.setAttribute("visibility", "visible");
+      $("#cellinfo").innerHTML = c.info().replace(/<br>/g, " · ").replace(/<span class="muted">.*?<\/span>/, "");
+    };
+    svg.addEventListener("focus", show);
+    svg.addEventListener("blur", () => ring.setAttribute("visibility", "hidden"));
+    svg.addEventListener("keydown", (e) => {
+      let [i, j] = focus;
+      if (e.key === "ArrowUp") i = Math.max(0, i - 1); else if (e.key === "ArrowDown") i = Math.min(nr - 1, i + 1);
+      else if (e.key === "ArrowLeft") j = Math.max(0, j - 1); else if (e.key === "ArrowRight") j = Math.min(nc - 1, j + 1);
+      else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const c = cellsList.find((c) => c.i === focus[0] && c.j === focus[1]); if (c) { c.open(); const sv = $("#mwrap svg"); if (sv) sv.focus(); } return; }
+      else if (e.key === "Escape" && drill) { st.ga = st.gb = st.pair = ""; focus = [0, 0]; draw(); $("#mwrap svg").focus(); return; }
+      else return;
+      e.preventDefault(); focus = [i, j]; show();
+    });
+  }
+
+  // ---------- side panel ----------
+  function panelIntro() {
+    $("#panel").innerHTML = `<h3>Start here</h3><p class="small">Each cell is one pair of goals. Hover to see how many indicator pairs were tested and how many move together or apart; click to open the indicators behind it.</p>` +
+      `<p class="small">Inside a goal pair, click one cell to see that pair of indicators in every income group and region.</p>` +
+      `<p class="small muted">A pale or empty cell can simply mean there were too few indicators with enough data. The matrix is symmetric: the same pair of goals appears above and below the diagonal.</p>`;
+  }
+  function openPair(a, b) {
+    st.pair = a + "-" + b; st.save();
+    const lens = lensOf(), q = st.mode === "one" ? cmpOf(lens) : st.mode, yk = st.mode === "one" ? null : yKey();
+    const rows = CMPGEOS.map((g) => {
+      const P = C && C[q][g], k = P ? pairIndex(q, g).get(a + "-" + b) : undefined;
+      if (k === undefined) return `<tr><td>${esc(U.geoName(g))}</td><td colspan="${yk ? 2 : 1}" class="small muted">not enough data</td></tr>`;
+      const cellv = (v, sig) => (v == null ? '<td class="small muted">not tested</td>' : `<td>${U.forestSvg(v / 100, null, null, { w: 96, sig })} <span class="num small">${fmt(v / 100)}</span></td>`);
+      return `<tr><td>${esc(U.geoName(g))}</td>${cellv(P.x[k], isSig(P.f[k], "x"))}${yk ? cellv(P[yk][k], P[yk][k] != null && isSig(P.f[k], yk)) : ""}</tr>`;
+    });
+    $("#panel").innerHTML = `<h3>${U.gchip(V.nodes[a].g)} ${esc(U.nodeLabel(a))}<br>${U.gchip(V.nodes[b].g)} ${esc(U.nodeLabel(b))}</h3>` +
+      `<p class="small muted">${U.nodeMeta(a)}<br>${U.nodeMeta(b)}</p>` +
+      `<p class="small">The same pair in every group, standard data rule${st.mode === "one" ? ", " + esc(U.LENS[lens].short.toLowerCase()) : ""}. A filled dot means a link was found there; a hollow dot means tested but no link.</p>` +
+      `<table class="pd"><thead><tr><th>Group</th><th>${st.mode === "one" ? "strength" : esc(XY[st.mode][0])}</th>${yk ? `<th>${esc(XY[st.mode][1])}</th>` : ""}</tr></thead><tbody>${rows.join("")}</tbody></table>` +
+      `<p class="small muted">Strength runs from −1 to +1. A pair that moves together in one group and apart in another is a reason to look closer, not a finding about either indicator.</p>`;
+  }
+
+  // ---------- intro: example from the data (World, within countries, standard rule) ----------
+  (function () {
+    const save = Object.assign({}, st);
+    Object.assign(st, { mode: "one", lens: "A", geo: "WLD", preset: "default" });
+    const cells = goalCells(); Object.assign(st, save);
+    let best = null;
+    for (const [k, c] of Object.entries(cells)) { const [a, b] = k.split("-").map(Number); if (a !== b && (!best || c.xp + c.xn > best.c.xp + best.c.xn)) best = { a, b, c }; }
+    const C1 = C && C.q1.WLD;
+    let both = 0, apart = 0;
+    if (C1) C1.f.forEach((f, i) => { if ((f & 1) && (f & 2)) { both++; if (Math.sign(C1.x[i]) !== Math.sign(C1.y[i])) apart++; } });
+    U.intro("#intro", {
+      q: "This page puts every pair of goals in one grid. Each cell sums up all the indicator pairs behind two goals: blue when more of them move together, red when more move apart, pale when few are linked. Click a cell to see the individual indicators, and switch the view to compare two ways of looking side by side.",
+      ex: best ? `${U.gchip(best.a)} <b>${esc(U.goal(best.a).name)}</b> and ${U.gchip(best.b)} <b>${esc(U.goal(best.b).name)}</b> have the most links within countries: of ${int(best.c.k)} indicator pairs tested, ${best.c.xp} move together and ${best.c.xn} move apart.` +
+        (C1 ? ` In the “changes vs levels” view, ${both} pairs are linked both ways, and ${apart} of them in opposite directions.` : "") : "",
+      read: ["Rows and columns are the 17 goals; the grid is symmetric.", "Solid blue: more pairs move together. Hatched red: more pairs move apart. A stronger shade means a larger share of the tested pairs is linked.",
+        "A smaller square means fewer indicator pairs had enough data; a thin diagonal line means none did.",
+        "In the two comparison views, each cell is split: the upper-left half shows one way of looking, the lower-right half the other. A dark frame marks a cell where the two disagree in direction."],
+    });
+  })();
+
+  controls();
+  draw();
+  if (st.pair) { const [a, b] = st.pair.split("-").map(Number); if (V.nodes[a] && V.nodes[b]) openPair(a, b); }
+})();
+</script>
+</body>
+</html>

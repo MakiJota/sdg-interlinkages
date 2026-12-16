@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Levels compared · SDG interlinkages</title>
+<link rel="stylesheet" href="v2.css">
+<style>
+  .panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 22px 26px; }
+  .pn h3 { margin: 0 0 2px; font-size: 13.5px; }
+  .pn .small { margin: 0 0 4px; }
+  .pn svg { max-width: 330px; }
+  .pn svg:focus { outline: 1px dotted var(--ink-3); outline-offset: 2px; }
+  .cbar { display: flex; height: 6px; gap: 2px; margin: 6px 0 3px; }
+  .cbar span { display: block; height: 100%; }
+  .ccap { font-size: 11px; color: var(--ink-2); }
+  .tiles { display: flex; flex-wrap: wrap; gap: 8px 0; margin: 4px 0 18px; align-items: flex-end; }
+  .tiles .arr { color: var(--ink-3); margin: 0 14px 6px 0; }
+  .ax { font-size: 9.5px; fill: var(--ink-3); }
+  .axl { font-size: 10px; fill: var(--ink-2); }
+  .pd td { font-size: 12.5px; padding: 3px 6px 3px 0; vertical-align: middle; }
+</style>
+</head>
+<body>
+<!-- Data: data/compare.js (build_compare_data.py): every tested indicator pair, standard data rule, for the world,
+     income groups and regions. q1 = A within-country changes vs levels; q2 = B within-country (given M1) vs
+     between-country levels (with and without income per head). Owner request 2026-12-16. -->
+<main class="wrap">
+  <h1>Levels compared</h1>
+  <div id="intro"></div>
+  <p class="subtitle" id="sub"></p>
+  <div class="controls" id="ctl"></div>
+  <div class="tiles" id="tiles" aria-label="Summary for all countries together"></div>
+  <div class="legend" id="leg"></div>
+  <div class="grid2">
+    <div>
+      <div class="panels" id="panels"></div>
+      <p class="small muted" style="margin-top:10px">Hover a dot for the pair; click it to select the same pair in every panel. Keyboard: Tab to a panel, arrow keys step through its linked pairs (largest disagreement first), Enter selects.</p>
+      <details><summary>Pairs that disagree in direction, all countries together</summary><div id="tbl" style="max-height:420px;overflow:auto"></div></details>
+    </div>
+    <aside class="panel" id="panel" aria-live="polite"></aside>
+  </div>
+</main>
+<script src="data/v2_data.js"></script>
+<script src="data/icons.js"></script>
+<script src="data/compare.js"></script>
+<script src="v2.js"></script>
+<script>
+(function () {
+  const { V, h, s, $, esc, fmt, int } = U;
+  U.chrome();
+  const C = window.CMP;
+  if (!C) { $("main").prepend(h("p", { class: "banner" }, "The comparison data could not be loaded.")); return; }
+  const SO = U.strictOnly();
+  const st = U.state({ q: "q2", yv: "y", panels: "income", show: "all", find: "", sel: "" });
+  const Q = {
+    q1: { name: "Changes vs levels", x: "yearly changes", y: "levels", lx: "linked in yearly changes", ly: "linked in levels", title: "Do links in yearly changes also show in levels?" },
+    q2: { name: "Within vs between countries", x: "within countries", y: "between countries", lx: "linked within countries", ly: "linked between countries", title: "Do links within countries also show when comparing countries?" },
+  };
+  $("main").insertBefore(U.caveat("Each dot is an association measured two ways. When the two disagree, it is a warning that the answer depends on how you look (comparing countries can hide what happens inside them), not a finding about either indicator."), $("#ctl"));
+  const SIG = { x: [1, 4], y: [2, 8], yi: [16, 32] };
+  const isSig = (f, w) => (f & SIG[w][SO ? 1 : 0]) !== 0;
+  const yk = () => (st.q === "q2" ? st.yv : "y");
+  const CAT = {
+    pos: "linked both ways, moving together", neg: "linked both ways, moving apart", dis: "linked both ways, opposite directions",
+    one: "linked one way only, or neither", ne: "not enough data on one of the two",
+  };
+  function classify(P, i) {
+    const y = P[yk()][i];
+    if (y == null) return "ne";
+    const sx = isSig(P.f[i], "x"), sy = isSig(P.f[i], yk());
+    if (sx && sy) return Math.sign(P.x[i]) === Math.sign(y) ? (y > 0 ? "pos" : "neg") : "dis";
+    return "one";
+  }
+
+  function controls() {
+    const c = $("#ctl"); c.innerHTML = "";
+    c.append(U.seg("Compare", [["q2", Q.q2.name], ["q1", Q.q1.name]], st.q, (v) => { st.q = v; st.sel = ""; controls(); draw(); }));
+    if (st.q === "q2") c.append(U.seg("Between countries", [["y", "as measured"], ["yi", "allowing for income per head"]], st.yv, (v) => { st.yv = v; draw(); }));
+    c.append(U.seg("Panels", [["income", "world and income groups"], ["region", "world and regions"]], st.panels, (v) => { st.panels = v; draw(); }),
+      U.seg("Show", [["all", "all tested pairs"], ["both", "only pairs linked both ways"]], st.show, (v) => { st.show = v; draw(); }));
+    const inp = h("input", { type: "search", list: "inds", placeholder: "type an indicator name", value: st.find, "aria-label": "Highlight an indicator" });
+    inp.addEventListener("input", () => { st.find = inp.value.trim(); draw(); });
+    const dl = h("datalist", { id: "inds" }, [...new Set(V.nodes.map((n) => n.l))].sort().map((l) => h("option", { value: l })));
+    c.append(h("label", { class: "ctl" }, h("span", {}, "Highlight an indicator"), inp, dl));
+  }
+
+  function tiles() {
+    const P = C[st.q].WLD;
+    let ys = 0, xs = 0, both = 0, same = 0, yt = 0;
+    P.f.forEach((f, i) => { const y = P[yk()][i]; if (y != null) yt++; const sx = isSig(f, "x"), sy = y != null && isSig(f, yk()); if (sx) xs++; if (sy) ys++; if (sx && sy) { both++; if (Math.sign(P.x[i]) === Math.sign(y)) same++; } });
+    const t = (n, cap) => `<span class="stat"><b>${int(n)}</b><span>${cap}</span></span>`;
+    const ar = '<span class="arr" aria-hidden="true">→</span>';
+    $("#tiles").innerHTML = t(P.a.length, "pairs tested, all countries") + ar + t(ys, Q[st.q].ly) + ar + t(xs, Q[st.q].lx) + ar +
+      t(both, "linked both ways") + ar + t(same, "… in the same direction") + t(P.ne, `pairs without enough data (counted, not hidden)`);
+  }
+  function legend() {
+    const sv = (inner) => `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">${inner}</svg>`;
+    $("#leg").innerHTML = `<span class="k">${sv('<circle cx="7" cy="7" r="4.5" fill="var(--pos)"/>')}${CAT.pos}</span>` +
+      `<span class="k">${sv('<rect x="2.5" y="2.5" width="9" height="9" fill="var(--neg)"/>')}${CAT.neg}</span>` +
+      `<span class="k">${sv('<path d="M7,1l6,6l-6,6l-6,-6z" fill="none" stroke="var(--ink)" stroke-width="1.6"/>')}${CAT.dis}</span>` +
+      `<span class="k">${sv('<circle cx="7" cy="7" r="2" fill="var(--ink-3)" opacity="0.5"/>')}${CAT.one}</span>` +
+      `<span class="k">shade: darker = robust (also under the strict data rule), paler = use with care</span>` + (SO ? `<span class="k"><b>Most robust links only: on</b></span>` : "");
+  }
+
+  const nodesMatch = (i) => st.find && V.nodes[i].l.toLowerCase().includes(st.find.toLowerCase());
+  function panel(geo) {
+    const P = C[st.q][geo];
+    const box = h("div", { class: "pn" });
+    box.append(h("h3", {}, U.geoName(geo)));
+    if (!P) { box.append(h("p", { class: "small muted" }, "Not enough data for this group.")); return box; }
+    const counts = { pos: 0, neg: 0, dis: 0, one: 0, ne: P.ne };
+    const pts = [];
+    for (let i = 0; i < P.a.length; i++) {
+      const c = classify(P, i); counts[c]++;
+      if (c === "ne" || (st.show === "both" && c === "one")) continue;
+      pts.push({ i, c });
+    }
+    box.append(h("p", { class: "small muted" }, `${int(P.a.length - (counts.ne - P.ne))} of ${int(P.a.length + P.ne)} pairs measured both ways · ${counts.dis} in opposite directions`));
+    const W = 260, H = 260, m = { l: 34, r: 6, t: 6, b: 30 };
+    const X = (v) => m.l + ((v / 100 + 1) / 2) * (W - m.l - m.r), Y = (v) => H - m.b - ((v / 100 + 1) / 2) * (H - m.t - m.b);
+    const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, tabindex: 0, role: "img", "aria-label": `${U.geoName(geo)}: ${counts.pos} linked both ways moving together, ${counts.neg} moving apart, ${counts.dis} in opposite directions, ${counts.one} linked one way or neither, ${counts.ne} without enough data` });
+    s("rect", { x: X(0), y: Y(0), width: X(100) - X(0), height: Y(-100) - Y(0), fill: "var(--panel)" }, svg);
+    s("rect", { x: X(-100), y: Y(100), width: X(0) - X(-100), height: Y(0) - Y(100), fill: "var(--panel)" }, svg);
+    for (const t of [-100, -50, 0, 50, 100]) {
+      s("line", { x1: X(t), x2: X(t), y1: m.t, y2: H - m.b, stroke: t === 0 ? "var(--rule-2)" : "var(--rule)", "stroke-width": 0.6 }, svg);
+      s("line", { y1: Y(t), y2: Y(t), x1: m.l, x2: W - m.r, stroke: t === 0 ? "var(--rule-2)" : "var(--rule)", "stroke-width": 0.6 }, svg);
+      if (t) { const a = s("text", { x: X(t), y: H - m.b + 11, "text-anchor": "middle", class: "ax" }, svg); a.textContent = fmt(t / 100, 1);
+        const b = s("text", { x: m.l - 3, y: Y(t) + 3, "text-anchor": "end", class: "ax" }, svg); b.textContent = fmt(t / 100, 1); }
+    }
+    s("line", { x1: X(-100), y1: Y(-100), x2: X(100), y2: Y(100), stroke: "var(--rule-2)", "stroke-dasharray": "2 3", "stroke-width": 0.8 }, svg);
+    const xl = s("text", { x: (m.l + W - m.r) / 2, y: H - 3, "text-anchor": "middle", class: "axl" }, svg); xl.textContent = "→ " + Q[st.q].x;
+    const yl = s("text", { x: 0, y: 0, transform: `translate(9,${(m.t + H - m.b) / 2}) rotate(-90)`, "text-anchor": "middle", class: "axl" }, svg); yl.textContent = "→ " + Q[st.q].y + (st.q === "q2" && st.yv === "yi" ? " (given income)" : "");
+    const q1 = s("text", { x: X(96), y: Y(-92), "text-anchor": "end", class: "ax" }, svg); q1.textContent = "directions differ";
+    const q2 = s("text", { x: X(-96), y: Y(88), class: "ax" }, svg); q2.textContent = "directions differ";
+    // pairs linked one way or neither: one path (light), so thousands of dots stay cheap
+    let d = "";
+    for (const p of pts) if (p.c === "one") d += `M${X(P.x[p.i]).toFixed(1)},${Y(P[yk()][p.i]).toFixed(1)}h0`;
+    if (d) s("path", { d, stroke: "var(--ink-3)", "stroke-width": 2.6, "stroke-linecap": "round", opacity: st.find ? 0.12 : 0.35, fill: "none" }, svg);
+    const nodes = [];
+    for (const p of pts) {
+      if (p.c === "one") { nodes.push({ i: p.i, x: X(P.x[p.i]), y: Y(P[yk()][p.i]), c: p.c }); continue; }
+      const i = p.i, x = X(P.x[i]), y = Y(P[yk()][i]), f = P.f[i];
+      const strict = (f & SIG.x[1]) && (f & SIG[yk()][1]);
+      const op = f & 64 ? U.ROB.op[2] : strict ? U.ROB.op[0] : U.ROB.op[1];
+      const dim = st.find && !(nodesMatch(P.a[i]) || nodesMatch(P.b[i]));
+      let mk;
+      if (p.c === "pos") mk = s("circle", { cx: x, cy: y, r: 3.2, fill: "var(--pos)" }, svg);
+      else if (p.c === "neg") mk = s("rect", { x: x - 2.8, y: y - 2.8, width: 5.6, height: 5.6, fill: "var(--neg)" }, svg);
+      else mk = s("path", { d: `M${x},${y - 4.5}l4.5,4.5l-4.5,4.5l-4.5,-4.5z`, fill: "none", stroke: "var(--ink)", "stroke-width": 1.4 }, svg);
+      mk.setAttribute("opacity", dim ? 0.08 : p.c === "dis" ? 1 : op);
+      nodes.push({ i, x, y, c: p.c });
+    }
+    if (st.find) for (const n of nodes) if (nodesMatch(P.a[n.i]) || nodesMatch(P.b[n.i])) s("circle", { cx: n.x, cy: n.y, r: 4.5, fill: "none", stroke: "var(--hl)", "stroke-width": 1 }, svg);
+    // selected pair
+    if (st.sel) {
+      const [a, b] = st.sel.split("-").map(Number);
+      const n = nodes.find((n) => (P.a[n.i] === a && P.b[n.i] === b) || (P.a[n.i] === b && P.b[n.i] === a));
+      if (n) s("circle", { cx: n.x, cy: n.y, r: 7, fill: "none", stroke: "var(--hl)", "stroke-width": 1.8 }, svg);
+      else { const t = s("text", { x: W - m.r - 2, y: m.t + 10, "text-anchor": "end", class: "ax", style: "font-style:italic" }, svg); t.textContent = "selected pair: not shown here"; }
+    }
+    // hover / click: nearest dot
+    const hit = s("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    const loc = (e) => { const b = svg.getBoundingClientRect(), k = W / b.width; return [(e.clientX - b.left) * k, (e.clientY - b.top) * k]; };
+    const nearest = (mx, my) => { let best = null, bd = 64; for (const n of nodes) { const dd = (n.x - mx) ** 2 + (n.y - my) ** 2; if (dd < bd || (dd === bd && n.c !== "one")) { bd = dd; best = n; } } return best; };
+    hit.addEventListener("mousemove", (e) => { const n = nearest(...loc(e)); U.tip(e, n ? info(P, n.i, n.c, geo) : null); });
+    hit.addEventListener("mouseleave", (e) => U.tip(e));
+    hit.addEventListener("click", (e) => { const n = nearest(...loc(e)); if (n) select(P.a[n.i], P.b[n.i]); });
+    const kb = nodes.filter((n) => n.c !== "one").sort((u, v) => Math.abs(P.x[v.i] - P[yk()][v.i]) - Math.abs(P.x[u.i] - P[yk()][u.i]));
+    let ki = -1;
+    svg.addEventListener("keydown", (e) => {
+      if (!kb.length) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") ki = Math.min(kb.length - 1, ki + 1);
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") ki = Math.max(0, ki - 1);
+      else if (e.key === "Enter" && ki >= 0) { select(P.a[kb[ki].i], P.b[kb[ki].i]); return; }
+      else return;
+      e.preventDefault();
+      const b = svg.getBoundingClientRect(), k = b.width / W, n = kb[ki];
+      U.tip({ clientX: b.left + n.x * k, clientY: b.top + n.y * k }, info(P, n.i, n.c, geo));
+    });
+    svg.addEventListener("blur", (e) => U.tip(e));
+    box.append(svg);
+    // composition bar: every pair accounted for
+    const bar = h("div", { class: "cbar", "aria-hidden": "true" });
+    const tot = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+    const sty = { pos: "background:var(--pos)", neg: "background:var(--neg)", dis: "border:1.5px solid var(--ink);min-width:3px;box-sizing:border-box", one: "background:var(--ink-3);opacity:.4", ne: "background:var(--na);opacity:.5" };
+    for (const k of ["pos", "neg", "dis", "one", "ne"]) if (counts[k]) bar.append(h("span", { style: `flex:${counts[k] / tot};${sty[k]}`, title: `${CAT[k]}: ${counts[k]}` }));
+    box.append(bar, h("div", { class: "ccap" }, `together ${counts.pos} · apart ${counts.neg} · opposite ${counts.dis} · one way or neither ${int(counts.one)} · not enough data ${int(counts.ne)}`));
+    return box;
+  }
+  function info(P, i, c, geo) {
+    const a = P.a[i], b = P.b[i], y = P[yk()][i];
+    return `${U.gchip(V.nodes[a].g)} <b>${esc(U.nodeLabel(a))}</b><br>${U.gchip(V.nodes[b].g)} <b>${esc(U.nodeLabel(b))}</b><br>` +
+      `${esc(U.geoName(geo))} · ${CAT[c]}<br>${esc(Q[st.q].x)}: ${fmt(P.x[i] / 100)}${isSig(P.f[i], "x") ? " (linked)" : " (no link)"} · ${esc(Q[st.q].y)}: ${y == null ? "not tested" : fmt(y / 100) + (isSig(P.f[i], yk()) ? " (linked)" : " (no link)")}`;
+  }
+  function select(a, b) {
+    st.sel = a + "-" + b; draw();
+  }
+  function detail() {
+    if (!st.sel) {
+      $("#panel").innerHTML = `<h3>Start here</h3><p class="small">Each panel is one group of countries. A dot is one pair of indicators: across, its strength measured one way; up, the other way. Dots on the dashed diagonal agree; dots in the two shaded corners point in opposite directions.</p>` +
+        `<p class="small">Click any dot to follow that pair across every panel.</p><p class="small muted">Strength runs from −1 to +1. Only pairs with enough data on both measures can be drawn; the rest are counted under each panel.</p>`;
+      return;
+    }
+    const [a, b] = st.sel.split("-").map(Number);
+    const geos = ["WLD", ...C.geos.income, ...C.geos.region];
+    const cell = (v, sig) => (v == null ? '<td class="small muted">not tested</td>' : `<td>${U.forestSvg(v / 100, null, null, { w: 90, sig })} <span class="num small">${fmt(v / 100)}</span></td>`);
+    const rows = geos.map((g) => {
+      const P = C[st.q][g];
+      const i = P ? P.a.findIndex((x, k) => (x === a && P.b[k] === b) || (x === b && P.b[k] === a)) : -1;
+      if (i < 0) return `<tr><td>${esc(U.geoName(g))}</td><td colspan="2" class="small muted">not enough data</td></tr>`;
+      return `<tr><td>${esc(U.geoName(g))}</td>${cell(P.x[i], isSig(P.f[i], "x"))}${cell(P[yk()][i], P[yk()][i] != null && isSig(P.f[i], yk()))}</tr>`;
+    });
+    $("#panel").innerHTML = `<h3>${U.gchip(V.nodes[a].g)} ${esc(U.nodeLabel(a))}<br>${U.gchip(V.nodes[b].g)} ${esc(U.nodeLabel(b))}</h3>` +
+      `<p class="small muted">${U.nodeMeta(a)}<br>${U.nodeMeta(b)}</p>` +
+      `<table class="pd"><thead><tr><th>Group</th><th>${esc(Q[st.q].x)}</th><th>${esc(Q[st.q].y)}</th></tr></thead><tbody>${rows.join("")}</tbody></table>` +
+      `<p class="small muted">Filled dot: a link was found; hollow dot: tested, no link. Standard data rule.</p>`;
+    $("#panel").append(h("button", { type: "button", class: "link", onclick: () => { st.sel = ""; draw(); } }, "Clear selection"));
+  }
+
+  function draw() {
+    st.save();
+    $("#sub").innerHTML = `<b>${esc(Q[st.q].title)}</b> · across: ${esc(Q[st.q].x)} · up: ${esc(Q[st.q].y)}${st.q === "q2" && st.yv === "yi" ? ", allowing for income per head" : ""} · standard data rule` + (SO ? " · most robust links only" : "");
+    tiles(); legend();
+    const el = $("#panels"); el.innerHTML = "";
+    ["WLD", ...C.geos[st.panels]].forEach((g) => el.append(panel(g)));
+    const P = C[st.q].WLD;
+    const dis = [];
+    for (let i = 0; i < P.a.length; i++) if (classify(P, i) === "dis") dis.push(i);
+    $("#tbl").innerHTML = dis.length ? `<table><thead><tr><th>Indicator pair</th><th class="num">${esc(Q[st.q].x)}</th><th class="num">${esc(Q[st.q].y)}</th></tr></thead><tbody>` +
+      dis.map((i) => `<tr tabindex="0" data-p="${P.a[i]}-${P.b[i]}"><td class="small">${U.gchip(V.nodes[P.a[i]].g)} ${esc(U.nodeLabel(P.a[i]))} – ${U.gchip(V.nodes[P.b[i]].g)} ${esc(U.nodeLabel(P.b[i]))}</td><td class="num">${fmt(P.x[i] / 100)}</td><td class="num">${fmt(P[yk()][i] / 100)}</td></tr>`).join("") + `</tbody></table>` :
+      '<p class="empty">No pair is linked both ways in opposite directions.</p>';
+    $("#tbl").querySelectorAll("tr[data-p]").forEach((tr) => { const go = () => { const [a, b] = tr.dataset.p.split("-").map(Number); select(a, b); }; tr.addEventListener("click", go); tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }); });
+    detail();
+  }
+
+  // ---------- intro with an example read from the data ----------
+  (function () {
+    const P1 = C.q1.WLD, P2 = C.q2.WLD;
+    let l = 0, both = 0, same = 0;
+    P1.f.forEach((f, i) => { if (f & 2) l++; if ((f & 1) && (f & 2)) { both++; if (Math.sign(P1.x[i]) === Math.sign(P1.y[i])) same++; } });
+    let ex = null;
+    P2.f.forEach((f, i) => { if ((f & 1) && (f & 2) && Math.sign(P2.x[i]) !== Math.sign(P2.y[i]) && (!ex || Math.abs(P2.x[i] - P2.y[i]) > Math.abs(P2.x[ex] - P2.y[ex]))) ex = i; });
+    const nm = (i) => `${U.gchip(V.nodes[i].g)} <b>${esc(U.nodeLabel(i))}</b>`;
+    U.intro("#intro", {
+      q: "The same pair of indicators can look linked or not depending on how you measure it. This page puts two measures side by side for every pair: yearly changes against levels, or what happens inside countries against differences between countries. Where they disagree, the answer depends on the way of looking.",
+      ex: `For all countries together, ${int(l)} of the pairs measured both ways look linked when comparing levels over the years, but only ${int(both)} of them also move together in their yearly changes (${int(same)} in the same direction).` +
+        (ex != null ? ` One pair even flips: ${nm(P2.a[ex])} and ${nm(P2.b[ex])} ${P2.x[ex] > 0 ? "move together" : "move apart"} within countries (${fmt(P2.x[ex] / 100)}), but ${P2.y[ex] > 0 ? "together" : "apart"} when countries are compared (${fmt(P2.y[ex] / 100)}).` : ""),
+      read: ["Each panel is one group of countries; all panels use the same scales.", "A dot is one pair of indicators. Across: its strength one way; up: the other way. On the dashed diagonal the two agree.",
+        "Blue circles move together and red squares move apart under both measures; an open diamond means the two measures point in opposite directions. Light grey dots are linked one way only, or not at all.",
+        "The bar under each panel accounts for every pair, including those without enough data."],
+    });
+  })();
+
+  controls();
+  draw();
+})();
+</script>
+</body>
+</html>

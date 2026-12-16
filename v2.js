@@ -13,6 +13,8 @@
     ["method.html", "Method"],
     ["a_goal_network.html", "Goal network"],
     ["b_kpi_network.html", "Indicator network"],
+    ["matrix.html", "Goal matrix"],
+    ["levels.html", "Levels compared"],
     ["c_geography.html", "Geography"],
     ["d_time_spillover.html", "Time & spillovers"],
     ["e_robustness.html", "Robustness"],
